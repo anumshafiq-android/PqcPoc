@@ -71,6 +71,7 @@ data class DeviceInfo(
     val retrofitVersion: String,
     val tlsProvider: String,
     val allProviders: List<String>,
+    val bundledConscryptVersion: String? = null,
 ) {
     val deviceLine: String get() = "$manufacturer $model / Android $osRelease (API $sdkInt)"
 }

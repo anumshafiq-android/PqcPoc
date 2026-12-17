@@ -7,6 +7,7 @@ plugins {
 val okhttp4Version = "4.12.0"
 val okhttp5Version = "5.1.0"
 val retrofitVersion = "3.0.0"
+val conscryptVersion = "2.10.0"
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
@@ -24,6 +25,7 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "RETROFIT_VERSION", "\"$retrofitVersion\"") // PQC
+        buildConfigField("String", "CONSCRYPT_VERSION", "\"$conscryptVersion\"") // PQC
     }
 
     // PQC: one APK per OkHttp major version (TC07), installable side by side
@@ -71,6 +73,7 @@ dependencies {
     "okhttp4Implementation"("com.squareup.okhttp3:okhttp:$okhttp4Version")
     "okhttp5Implementation"("com.squareup.okhttp3:okhttp:$okhttp5Version")
     implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
+    implementation("org.conscrypt:conscrypt-android:$conscryptVersion") // PQC: bundled TLS with X25519MLKEM768
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
