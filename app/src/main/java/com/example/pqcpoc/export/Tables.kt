@@ -7,10 +7,14 @@ import com.example.pqcpoc.model.Status
 import com.example.pqcpoc.results.Stats
 import com.example.pqcpoc.trace.ErrorDescriber
 import com.example.pqcpoc.trace.ResultBuilder
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+internal fun displayUrl(url: String): String =
+    url.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}${it.encodedPath}" } ?: url
 
 object Tables {
     const val NA = "Unavailable"
@@ -27,7 +31,7 @@ object Tables {
         val fields = mutableListOf(
             "Timestamp / Run" to "${dateTime.format(Instant.ofEpochMilli(r.timestampUtcMillis))} / Run #${r.runId}",
             "Device / OS" to device.deviceLine,
-            "Networking / Endpoint" to "${r.library.label} ${r.libraryVersion} / ${r.url}",
+            "Networking / Endpoint" to "${r.library.label} ${r.libraryVersion} / ${displayUrl(r.url)}",
             "TLS provider" to device.tlsProvider,
             "Connection mode" to r.mode.name,
             "Network / Wi-Fi name" to net,
@@ -40,7 +44,7 @@ object Tables {
             "Handshake / total request" to "${r.timings.handshakeMs?.let { "$it ms" } ?: NA} / ${r.timings.totalMs} ms",
             "Session reused" to r.timings.reused.label,
             "Verification source" to if (r.rawTraceRedacted != null && !r.rawTraceRedacted.startsWith(ResultBuilder.NON_TRACE_PREFIX) && r.kex != null)
-                "Cloudflare trace response: tls, kex" else NA,
+                (r.url.toHttpUrlOrNull()?.let { "Trace response from ${it.host}: tls, kex" } ?: "Trace response: tls, kex") else NA,
             "Status" to r.status.label,
         )
         r.errorMessage?.let { fields += "Error" to listOfNotNull(r.errorClass, it).joinToString(": ") }
@@ -87,11 +91,15 @@ object Tables {
         }
         return Table(
             title = "PQC Handshake History",
-            headerLines = listOf(
-                "Device: ${device.deviceLine}",
-                "TLS provider: ${device.tlsProvider}",
-                "OkHttp ${device.okHttpVersion} / Retrofit ${device.retrofitVersion}",
-            ),
+            headerLines = buildList {
+                add("Device: ${device.deviceLine}")
+                add("TLS provider: ${device.tlsProvider}")
+                add("OkHttp ${device.okHttpVersion} / Retrofit ${device.retrofitVersion}")
+                if (results.isNotEmpty()) {
+                    val hosts = results.map { it.url.toHttpUrlOrNull()?.host ?: it.url }.toSet()
+                    add(if (hosts.size == 1) "Endpoint: ${displayUrl(results.first().url)}" else "Endpoint: multiple — see per-run result files")
+                }
+            },
             columns = HISTORY_COLUMNS,
             rows = rows,
             statusColumn = 6,

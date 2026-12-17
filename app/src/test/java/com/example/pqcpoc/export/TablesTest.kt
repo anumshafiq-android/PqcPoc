@@ -130,12 +130,42 @@ class TablesTest {
     }
 
     @Test fun verificationSourceNeedsTraceBodyAndKex() {
-        assertEquals("Cloudflare trace response: tls, kex", value(Tables.result(sampleResult(), sampleDevice(), "w"), "Verification source"))
+        val host = java.net.URI(sampleResult().url).host
+        assertEquals("Trace response from $host: tls, kex", value(Tables.result(sampleResult(), sampleDevice(), "w"), "Verification source"))
         val hidden = sampleResult(status = Status.UNVERIFIED, kex = null)
             .copy(rawTraceRedacted = "${ResultBuilder.NON_TRACE_PREFIX} response hidden, 10 chars]")
         assertEquals("Unavailable", value(Tables.result(hidden, sampleDevice(), "w"), "Verification source"))
         val noKex = sampleResult(status = Status.UNVERIFIED, kex = null)
         assertEquals("Unavailable", value(Tables.result(noKex, sampleDevice(), "w"), "Verification source"))
+    }
+
+    @Test fun endpointOmitsCredentialsAndQuery() {
+        val t = Tables.result(sampleResult(url = "https://user:pass@www.cloudflare.com/cdn-cgi/trace?x=1"), sampleDevice(), "w")
+        val v = value(t, "Networking / Endpoint")
+        assertTrue(v.endsWith("https://www.cloudflare.com/cdn-cgi/trace"))
+        assertFalse(v.contains("pass"))
+        assertFalse(v.contains("x=1"))
+    }
+
+    @Test fun verificationSourceNamesHostFromUrl() {
+        val t = Tables.result(sampleResult(url = "https://example.org/x"), sampleDevice(), "w")
+        assertEquals("Trace response from example.org: tls, kex", value(t, "Verification source"))
+    }
+
+    @Test fun historyShowsEndpointWhenSingleHost() {
+        val t = Tables.history(
+            listOf(sampleResult(runId = 1, url = "https://example.org/a?q=1"), sampleResult(runId = 2, url = "https://example.org/b")),
+            sampleDevice(),
+        ) { "w" }
+        assertTrue(t.headerLines.contains("Endpoint: https://example.org/a"))
+    }
+
+    @Test fun historyShowsMultipleEndpointsWhenHostsDiffer() {
+        val t = Tables.history(
+            listOf(sampleResult(runId = 1, url = "https://example.org/a"), sampleResult(runId = 2, url = "https://example.com/a")),
+            sampleDevice(),
+        ) { "w" }
+        assertTrue(t.headerLines.contains("Endpoint: multiple — see per-run result files"))
     }
 
     @Test fun failedStatusLabelIsConnectionFailed() = assertEquals("Connection failed", Status.FAILED.label)
