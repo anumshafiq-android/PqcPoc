@@ -16,13 +16,13 @@ object Tables {
     private val dateTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC)
     private val timeOnly = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneOffset.UTC)
     private val HISTORY_COLUMNS = listOf(
-        "#", "Time", "Library", "Mode", "TLS", "kex", "Status", "Handshake ms", "Total ms", "Reused", "Network",
+        "#", "Time (UTC)", "Library", "Mode", "TLS", "kex", "Status", "Handshake ms", "Total ms", "Reused", "Network",
     )
 
     fun result(r: ProbeResult, device: DeviceInfo, networkLabel: String): Table {
         val net = if (r.networkChangedDuringBatch) "$networkLabel (network changed during batch)" else networkLabel
-        val connection = if (r.status == Status.FAILED) "Failed / $NA"
-        else "Successful / ${r.httpCode ?: NA} ${r.httpProtocol.orEmpty()}".trim()
+        val connection = if (r.status == Status.FAILED) "Failed / ${r.httpCode ?: NA}"
+        else "Connected / HTTP ${r.httpCode ?: NA} ${r.httpProtocol.orEmpty()}".trim()
         val fields = mutableListOf(
             "Timestamp / Run" to "${dateTime.format(Instant.ofEpochMilli(r.timestampUtcMillis))} / Run #${r.runId}",
             "Device / OS" to device.deviceLine,
@@ -38,10 +38,11 @@ object Tables {
             "Certificate validation" to certificateText(r),
             "Handshake / total request" to "${r.timings.handshakeMs?.let { "$it ms" } ?: NA} / ${r.timings.totalMs} ms",
             "Session reused" to r.timings.reused.label,
-            "Verification source" to "Cloudflare trace response: tls, kex",
+            "Verification source" to if (r.rawTraceRedacted != null && !r.rawTraceRedacted.startsWith("[non-trace"))
+                "Cloudflare trace response: tls, kex" else NA,
             "Status" to r.status.label,
         )
-        r.errorMessage?.let { fields += "Error" to "${r.errorClass}: $it" }
+        r.errorMessage?.let { fields += "Error" to listOfNotNull(r.errorClass, it).joinToString(": ") }
         fields += "Raw trace (redacted)" to (r.rawTraceRedacted ?: NA)
         return Table(
             title = "PQC Handshake Evidence - ${r.library.label} ${r.mode.name}",
@@ -61,7 +62,7 @@ object Tables {
                     timeOnly.format(Instant.ofEpochMilli(r.timestampUtcMillis)),
                     r.library.label,
                     r.mode.name,
-                    r.tlsVersionTrace ?: NA,
+                    r.tlsVersionTrace ?: r.tlsVersionLocal ?: NA,
                     r.kex ?: NA,
                     r.status.label,
                     r.timings.handshakeMs?.toString() ?: NA,
@@ -74,11 +75,11 @@ object Tables {
         }
         val summary = Stats.summarize(results).map { g ->
             "${g.library.label} ${g.mode.name} | ${networkLabel(g.network)} | n=${g.count} ok=${g.ok}/${g.count}" +
-                " | avg=${fmt(g.avgMs)} ms | median=${fmt(g.medianMs)} ms | kex=${g.kexValues.joinToString("/").ifEmpty { NA }}"
+                " | avg=${fmt(g.avgMs)} | median=${fmt(g.medianMs)} | kex=${g.kexValues.joinToString("/").ifEmpty { NA }}"
         }
         val footer = buildList {
             if (summary.isNotEmpty()) {
-                add("Summary per library / mode / network (timings over successful runs):")
+                add("Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):")
                 addAll(summary)
             }
             if (results.any { it.networkChangedDuringBatch }) add("* network changed during batch")
@@ -103,5 +104,5 @@ object Tables {
         else -> "$NA (connection failed)"
     }
 
-    private fun fmt(v: Double?) = v?.let { String.format(Locale.US, "%.1f", it) } ?: NA
+    private fun fmt(v: Double?) = v?.let { String.format(Locale.US, "%.1f ms", it) } ?: NA
 }

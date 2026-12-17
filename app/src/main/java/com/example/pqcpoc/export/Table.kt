@@ -13,6 +13,11 @@ data class Table(
     val statusColumn: Int?,
     val footerLines: List<String>,
 ) {
+    init {
+        require(columns.isNotEmpty()) { "Table needs at least one column" }
+        require(rows.all { it.cells.size == columns.size }) { "Every row needs ${columns.size} cells" }
+    }
+
     fun toText(): String = buildString {
         appendLine(title)
         headerLines.forEach { appendLine(it) }
@@ -38,9 +43,11 @@ data class Table(
         (listOf(columns) + rows.map { it.cells }).joinToString("\n") { r -> r.joinToString(",") { csvEscape(it) } } + "\n"
 
     private fun csvEscape(s: String) =
-        if (s.any { it == ',' || it == '"' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
+        if (s.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
 }
 
 /** Splits a cell on newlines, then hard-wraps each line at maxChars. Always returns at least one line. */
-fun wrapCell(cell: String, maxChars: Int): List<String> =
-    cell.split('\n').flatMap { line -> if (line.isEmpty()) listOf("") else line.chunked(maxChars) }
+fun wrapCell(cell: String, maxChars: Int): List<String> {
+    require(maxChars > 0)
+    return cell.lines().flatMap { line -> if (line.isEmpty()) listOf("") else line.chunked(maxChars) }
+}

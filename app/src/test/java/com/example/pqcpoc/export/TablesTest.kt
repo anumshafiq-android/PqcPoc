@@ -73,4 +73,53 @@ class TablesTest {
     @Test fun wrapSplitsNewlinesAndLongLines() {
         assertEquals(listOf("ab", "cd", "e", ""), wrapCell("abcde\n", 2))
     }
+
+    @Test fun nonSuccessHttpIsNotCalledSuccessful() {
+        val r = sampleResult(status = Status.UNVERIFIED, kex = null).copy(httpCode = 403)
+        assertTrue(value(Tables.result(r, sampleDevice(), "x"), "Connection status / HTTP").startsWith("Connected / HTTP 403"))
+    }
+
+    @Test fun footerUnitIsPartOfValueAndUnavailableHasNoUnit() {
+        val r = sampleResult(status = Status.FAILED, kex = null, errorMessage = "x")
+        val t = Tables.history(listOf(r), sampleDevice()) { "w" }
+        assertTrue(t.footerLines.any { it.contains("avg=Unavailable") })
+        assertTrue(t.footerLines.none { it.contains("Unavailable ms") })
+    }
+
+    @Test fun footerHeadingDefinesTerms() {
+        val t = Tables.history(listOf(sampleResult()), sampleDevice()) { "w" }
+        assertEquals(
+            "Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):",
+            t.footerLines[0],
+        )
+    }
+
+    @Test fun verificationSourceOnlyForRealTrace() {
+        val r = sampleResult(status = Status.FAILED, kex = null, errorMessage = "x")
+        assertEquals("Unavailable", value(Tables.result(r, sampleDevice(), "x"), "Verification source"))
+    }
+
+    @Test fun nullErrorClassDoesNotPrintNull() {
+        val r = sampleResult(status = Status.FAILED, kex = null, errorMessage = "x").copy(errorClass = null)
+        assertEquals("x", value(Tables.result(r, sampleDevice(), "x"), "Error"))
+    }
+
+    @Test fun historyTimeColumnIsUtcAndTlsFallsBackToLocal() {
+        val r = sampleResult().copy(tlsVersionTrace = null, tlsVersionLocal = "TLSv1.3")
+        val t = Tables.history(listOf(r), sampleDevice()) { "w" }
+        assertEquals("Time (UTC)", t.columns[1])
+        assertEquals("TLSv1.3", t.rows[0].cells[4])
+    }
+
+    @Test fun mismatchedRowIsRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            Table("t", emptyList(), listOf("a", "b"), listOf(TableRow(listOf("x"))), null, emptyList())
+        }
+    }
+
+    @Test fun carriageReturnsAreHandled() {
+        assertEquals(listOf("ab", "cd"), wrapCell("ab\r\ncd", 10))
+        val t = Table("t", emptyList(), listOf("a"), listOf(TableRow(listOf("a\rb"))), null, emptyList())
+        assertEquals("a\n\"a\rb\"\n", t.toCsv())
+    }
 }
