@@ -1,0 +1,34 @@
+package com.example.pqcpoc
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.pqcpoc.model.*
+import com.example.pqcpoc.net.HttpClientFactory
+import com.example.pqcpoc.net.OkHttpProbe
+import com.example.pqcpoc.net.RetrofitProbe
+import com.example.pqcpoc.trace.ErrorDescriber
+import com.example.pqcpoc.trace.ResultBuilder
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** TC10: default certificate validation must stay enabled. Needs internet on the device. */
+@RunWith(AndroidJUnit4::class)
+class CertificateValidationTest {
+    private val net = NetworkSnapshot(NetworkType.OTHER, null, false)
+
+    private fun assertRejected(raw: RawOutcome) {
+        val r = ResultBuilder.build(1, 0, Library.OKHTTP, "test", ConnMode.FRESH, net, raw)
+        assertEquals(Status.FAILED, r.status)
+        assertTrue(r.errorMessage, r.errorMessage!!.startsWith(ErrorDescriber.CERT_FAILED))
+    }
+
+    @Test fun okHttpRejectsExpiredCertificate() = runBlocking {
+        assertRejected(OkHttpProbe(HttpClientFactory.create()).run("https://expired.badssl.com/", ConnMode.FRESH))
+    }
+
+    @Test fun retrofitRejectsWrongHostCertificate() = runBlocking {
+        assertRejected(RetrofitProbe(HttpClientFactory.create()).run("https://wrong.host.badssl.com/", ConnMode.FRESH))
+    }
+}
