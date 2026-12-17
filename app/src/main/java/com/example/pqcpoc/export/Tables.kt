@@ -34,6 +34,7 @@ object Tables {
             "Device / OS" to device.deviceLine,
             "Networking / Endpoint" to "${r.library.label} ${r.libraryVersion} / ${displayUrl(r.url)}",
             "TLS provider" to (r.tlsProvider ?: device.tlsProvider),
+            "TLS socket" to (r.socketClass ?: NA),
             "Connection mode" to r.mode.name,
             "Network / Wi-Fi name" to net,
             "Connection status / HTTP" to connection,
@@ -99,6 +100,13 @@ object Tables {
                 results.filter { it.library == Library.CONSCRYPT }.mapNotNull { it.tlsProvider }.distinct()
                     .takeIf { it.isNotEmpty() }
                     ?.let { add("Bundled TLS (${Library.CONSCRYPT.label} rows): ${it.joinToString(", ")}") }
+                results.filter { it.library == Library.PLAY_SERVICES || it.library == Library.PLAY_SERVICES_PQC }
+                    .mapNotNull { it.tlsProvider }.distinct()
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { add("Play services TLS (${Library.PLAY_SERVICES.label} rows): ${it.joinToString(", ")}") }
+                results.mapNotNull { r -> r.socketClass?.let { r.library.label to it } }.distinct()
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { pairs -> add("TLS sockets: " + pairs.joinToString("; ") { "${it.first} = ${it.second}" }) }
                 if (results.isNotEmpty()) {
                     val hosts = results.map { it.url.toHttpUrlOrNull()?.host ?: it.url }.toSet()
                     add(if (hosts.size == 1) "Endpoint: ${displayUrl(results.first().url)}" else "Endpoint: multiple — see per-run result files")

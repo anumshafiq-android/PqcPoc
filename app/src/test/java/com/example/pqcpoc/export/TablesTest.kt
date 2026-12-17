@@ -17,7 +17,7 @@ class TablesTest {
         assertEquals(listOf("Field", "Value"), t.columns)
         assertEquals(
             listOf(
-                "Timestamp / Run", "Device / OS", "Networking / Endpoint", "TLS provider", "Connection mode",
+                "Timestamp / Run", "Device / OS", "Networking / Endpoint", "TLS provider", "TLS socket", "Connection mode",
                 "Network / Wi-Fi name", "Connection status / HTTP", "TLS version", "Key exchange group",
                 "Cipher suite", "Certificate validation", "Handshake / total request", "Session reused",
                 "Verification source", "Status", "Raw trace (redacted)",
@@ -223,5 +223,33 @@ class TablesTest {
                 "Bundled TLS (OkHttp + Conscrypt rows): Conscrypt 2.10.0 (bundled), Conscrypt 2.10.0 (declared)",
             ),
         )
+    }
+
+    @Test fun resultShowsTheSocketClassOrUnavailable() {
+        val with = sampleResult(socketClass = "com.google.android.gms.org.conscrypt.Java8EngineSocket")
+        assertEquals("com.google.android.gms.org.conscrypt.Java8EngineSocket", value(Tables.result(with, sampleDevice(), "x"), "TLS socket"))
+        assertEquals(Tables.NA, value(Tables.result(sampleResult(), sampleDevice(), "x"), "TLS socket"))
+    }
+
+    @Test fun historyHeaderNamesPlayServicesProviderAndSocketsPerLibrary() {
+        val rows = listOf(
+            sampleResult(runId = 1, library = Library.OKHTTP, socketClass = "com.android.org.conscrypt.Java8EngineSocket"),
+            sampleResult(runId = 2, library = Library.PLAY_SERVICES, tlsProvider = "GmsCore_OpenSSL 1.0 (Play services 25.0.0)",
+                socketClass = "com.google.android.gms.org.conscrypt.Java8EngineSocket"),
+            sampleResult(runId = 3, library = Library.PLAY_SERVICES_PQC, tlsProvider = "GmsCore_OpenSSL 1.0 (Play services 25.0.0)",
+                socketClass = "com.google.android.gms.org.conscrypt.Java8EngineSocket"),
+        )
+        val h = Tables.history(rows, sampleDevice()) { "w" }.headerLines
+        assertTrue(h.toString(), h.contains("Play services TLS (OkHttp + Play services TLS rows): GmsCore_OpenSSL 1.0 (Play services 25.0.0)"))
+        assertTrue(h.toString(), h.contains(
+            "TLS sockets: OkHttp = com.android.org.conscrypt.Java8EngineSocket; " +
+                "OkHttp + Play services TLS = com.google.android.gms.org.conscrypt.Java8EngineSocket; " +
+                "OkHttp + Play services TLS, PQC requested = com.google.android.gms.org.conscrypt.Java8EngineSocket",
+        ))
+    }
+
+    @Test fun historyHeaderHasNoSocketLineWhenNoneRecorded() {
+        val h = Tables.history(listOf(sampleResult()), sampleDevice()) { "w" }.headerLines
+        assertTrue(h.none { it.startsWith("TLS sockets:") || it.startsWith("Play services TLS") })
     }
 }
