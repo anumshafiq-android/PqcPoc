@@ -18,14 +18,15 @@ Out: Cronet; installing Conscrypt app-wide; changing how status is decided; Retr
 
 - `Library.CONSCRYPT` with label `OkHttp + Conscrypt` joins `OKHTTP` and `RETROFIT`. The Library chips, result/history tables, stats grouping and export filenames pick it up automatically from `Library.entries` and `label`.
 - Dependency: `org.conscrypt:conscrypt-android:2.10.0`, defined once in `app/build.gradle.kts` like the other versions, for both flavors (okhttp4, okhttp5).
-- `libraryVersion` = `"OkHttp ${OkHttp.VERSION} + Conscrypt ${version}"`, where the Conscrypt version is read at runtime from `Conscrypt.version()` (`major.minor.patch`).
+- `libraryVersion` = `"${OkHttp.VERSION} + ${conscryptVersion}"`, so the Endpoint row reads `OkHttp + Conscrypt 4.12.0 + 2.10.0`. The Conscrypt version is read at runtime from `Conscrypt.version()` (`major.minor.patch`), falling back to the build's declared version.
+- Export filenames use the library label with non-alphanumerics replaced by `-` (e.g. `pqc_result_OkHttp-Conscrypt_…`).
 
 ### 2. Isolation from the other probes
 
 - Bundled Conscrypt is **not** installed with `Security.insertProviderAt`. A `Conscrypt.newProvider()` instance is used only to build this probe's `SSLContext`:
   ```kotlin
   val provider = Conscrypt.newProvider()
-  val trust = Conscrypt.getDefaultX509TrustManager()
+  val trust = platformDefaultTrustManager() // TrustManagerFactory.getInstance(getDefaultAlgorithm()).init(null as KeyStore?)
   val ctx = SSLContext.getInstance("TLS", provider).apply { init(null, arrayOf(trust), null) }
   baseClient.newBuilder().sslSocketFactory(ctx.socketFactory, trust)
   ```
@@ -35,7 +36,7 @@ Out: Cronet; installing Conscrypt app-wide; changing how status is decided; Retr
 
 ### 3. Certificate validation stays on
 
-- `Conscrypt.getDefaultX509TrustManager()` trusts the Android system CA store. OkHttp's default hostname verifier is unchanged. No custom trust manager, hostname verifier or user-CA trust.
+- The trust manager is the platform's default `X509TrustManager` — the same system CA store the OkHttp and Retrofit runs trust (Android 14+ keeps it in the Conscrypt APEX, which bundled Conscrypt's own `getDefaultX509TrustManager()` may not read). OkHttp's default hostname verifier is unchanged. No custom trust manager, hostname verifier or user-CA trust.
 - TC10 gains two Conscrypt cases (expired certificate, wrong host): both must be rejected as `Certificate validation failed`. If bundled Conscrypt reports a certificate failure with an exception shape `ErrorDescriber` doesn't recognise, extend `ErrorDescriber` with that shape plus a unit test.
 
 ### 4. Honest attribution
