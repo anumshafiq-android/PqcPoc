@@ -2,6 +2,7 @@ package com.example.pqcpoc
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.pqcpoc.model.*
+import com.example.pqcpoc.net.ConscryptProbe
 import com.example.pqcpoc.net.HttpClientFactory
 import com.example.pqcpoc.net.OkHttpProbe
 import com.example.pqcpoc.net.RetrofitProbe
@@ -30,5 +31,13 @@ class CertificateValidationTest {
 
     @Test fun retrofitRejectsWrongHostCertificate() = runBlocking {
         assertRejected(RetrofitProbe(HttpClientFactory.create()).run("https://wrong.host.badssl.com/", ConnMode.FRESH))
+    }
+
+    @Test fun conscryptRejectsExpiredCertificate() = runBlocking {
+        assertRejected(ConscryptProbe(HttpClientFactory.create()).run("https://expired.badssl.com/", ConnMode.FRESH))
+    }
+
+    @Test fun conscryptRejectsWrongHostCertificate() = runBlocking {
+        assertRejected(ConscryptProbe(HttpClientFactory.create()).run("https://wrong.host.badssl.com/", ConnMode.FRESH))
     }
 }
