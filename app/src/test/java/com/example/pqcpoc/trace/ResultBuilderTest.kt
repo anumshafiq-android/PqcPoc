@@ -1,0 +1,54 @@
+package com.example.pqcpoc.trace
+
+import com.example.pqcpoc.model.*
+import org.junit.Assert.*
+import org.junit.Test
+import javax.net.ssl.SSLHandshakeException
+
+class ResultBuilderTest {
+    private val net = NetworkSnapshot(NetworkType.WIFI, "Office", false)
+
+    private fun raw(body: String?, error: Throwable? = null) = RawOutcome(
+        httpCode = if (error == null) 200 else null,
+        httpProtocol = if (error == null) "h2" else null,
+        body = body,
+        tlsVersionLocal = "TLSv1.3",
+        cipherSuite = "TLS_AES_128_GCM_SHA256",
+        timings = Timings(80, 200, Reuse.NO),
+        error = error,
+    )
+
+    @Test fun hybridTraceBuildsFullResult() {
+        val r = ResultBuilder.build(
+            3, 1000L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net,
+            raw("ip=203.0.113.9\ntls=TLSv1.3\nkex=X25519MLKEM768\nhttp=http/2\ncolo=LHR"),
+        )
+        assertEquals(3, r.runId)
+        assertEquals(Status.HYBRID, r.status)
+        assertEquals("TLSv1.3", r.tlsVersionTrace)
+        assertEquals("X25519MLKEM768", r.kex)
+        assertEquals("http/2", r.httpProtocol)
+        assertEquals("LHR", r.colo)
+        assertEquals("TLS_AES_128_GCM_SHA256", r.cipherSuite)
+        assertTrue(r.rawTraceRedacted!!.contains("ip=[REDACTED]"))
+        assertFalse(r.rawTraceRedacted!!.contains("203.0.113.9"))
+        assertNull(r.errorMessage)
+    }
+
+    @Test fun failureKeepsErrorDetails() {
+        val r = ResultBuilder.build(
+            1, 0L, Library.RETROFIT, "3.0.0", ConnMode.WARM, net, raw(null, SSLHandshakeException("boom")),
+        )
+        assertEquals(Status.FAILED, r.status)
+        assertEquals("SSLHandshakeException", r.errorClass)
+        assertEquals("TLS handshake failed: boom", r.errorMessage)
+        assertNull(r.rawTraceRedacted)
+    }
+
+    @Test fun missingKexIsUnverified() {
+        val r = ResultBuilder.build(1, 0L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net, raw("tls=TLSv1.3"))
+        assertEquals(Status.UNVERIFIED, r.status)
+        assertNull(r.kex)
+        assertEquals("h2", r.httpProtocol) // falls back to OkHttp's protocol when trace has no http=
+    }
+}
