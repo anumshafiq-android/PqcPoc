@@ -8,7 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -19,9 +21,12 @@ import com.example.pqcpoc.export.Table
 
 @Composable
 fun TableView(table: Table) {
-    val widths = table.columns.indices.map { c ->
-        val chars = (listOf(table.columns[c]) + table.rows.map { it.cells[c] }).flatMap { it.lines() }.maxOf { it.length }
-        (chars.coerceIn(4, 48) * 7.5f + 12f).dp
+    val density = LocalDensity.current
+    val widths = remember(table, density) {
+        table.columns.indices.map { c ->
+            val chars = (listOf(table.columns[c]) + table.rows.map { it.cells[c] }).flatMap { it.lines() }.maxOf { it.length }
+            with(density) { (chars.coerceIn(4, 48) * 7.3f).sp.toDp() } + 12.dp
+        }
     }
     Column(Modifier.horizontalScroll(rememberScrollState())) {
         table.headerLines.forEach { MonoText(it) }

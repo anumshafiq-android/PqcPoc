@@ -1,7 +1,11 @@
 package com.example.pqcpoc.ui
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -15,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.pqcpoc.export.Table
 import com.example.pqcpoc.export.Tables
@@ -28,11 +35,24 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
     val s by vm.state.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    var hasLocation by remember { mutableStateOf(checkLocation(context)) }
+    var deniedOnce by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasLocation = granted
+        if (!granted) deniedOnce = true
         vm.refreshNetwork()
     }
-    val hasLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) {
+                hasLocation = checkLocation(context)
+                vm.refreshNetwork()
+            }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
 
     LaunchedEffect(s.message) {
         s.message?.let { snackbar.showSnackbar(it); vm.dismissMessage() }
@@ -40,7 +60,7 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("PQC Handshake POC", style = MaterialTheme.typography.headlineSmall)
@@ -76,6 +96,13 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
                         Button(onClick = { permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) }) {
                             Text("Allow Wi-Fi name")
                         }
+                        if (deniedOnce) {
+                            OutlinedButton(onClick = {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                                )
+                            }) { Text("Open app settings (allow Precise location)") }
+                        }
                     } else {
                         Text("Turn on Location in system settings, then tap Refresh. Or type a label below.")
                         OutlinedButton(onClick = vm::refreshNetwork) { Text("Refresh") }
@@ -109,7 +136,8 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
             // 3. Latest result
             s.latest?.let { r ->
                 SectionCard("3. Latest result") {
-                    TableView(Tables.result(r, s.device, vm.displayLabel(r.network)))
+                    val resultTable = remember(r, s.device) { Tables.result(r, s.device, vm.displayLabel(r.network)) }
+                    TableView(resultTable)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { vm.saveResultImage() }) { Text("Save table image") }
                         OutlinedButton(onClick = { vm.saveResultImage(share = true) }) { Text("Share") }
@@ -120,7 +148,7 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
 
             // 4. History & stats
             if (s.history.isNotEmpty()) {
-                val history: Table = Tables.history(s.history, s.device) { vm.displayLabel(it) }
+                val history: Table = remember(s.history, s.device) { Tables.history(s.history, s.device) { vm.displayLabel(it) } }
                 SectionCard("4. History & stats") {
                     TableView(history)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,7 +164,7 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = s.includeWifiNameInExports, onCheckedChange = vm::setIncludeWifiName)
                     Spacer(Modifier.width(8.dp))
-                    Text("Include Wi-Fi name in exported images/CSV (off = Wi-Fi #1, #2 …)")
+                    Text("Include Wi-Fi name in exported images/CSV (off = Wi-Fi #1, #2 …)", Modifier.weight(1f))
                 }
             }
         }
@@ -165,3 +193,6 @@ private fun <T> ChoiceRow(
         }
     }
 }
+
+private fun checkLocation(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
