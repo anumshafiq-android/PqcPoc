@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.OkHttp
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -104,7 +105,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val n = networkInfo.snapshot.value
         return if (n.type == NetworkType.WIFI && n.name == null && s.userNetworkLabel.isNotBlank()) {
-            n.copy(name = s.userNetworkLabel.trim())
+            n.copy(name = s.userNetworkLabel.trim(), userLabel = true)
         } else n
     }
 
@@ -130,12 +131,13 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
                         withContext(Dispatchers.IO) { baseClient.connectionPool.evictAll() }
                         lastProbeKey = net.key
                     }
-                    val raw = probe.run(s.url.trim(), s.mode)
+                    val url = s.url.trim()
+                    val raw = probe.run(url, s.mode)
                     val changed = (batchNetworkKey != null && batchNetworkKey != net.key) ||
                         networkInfo.snapshot.value.key != rawKeyBefore
                     if (batchNetworkKey == null) batchNetworkKey = net.key
                     val result = ResultBuilder.build(
-                        log.nextRunId(), startedAt, probe.library, probe.libraryVersion, s.mode, net, raw,
+                        log.nextRunId(), startedAt, probe.library, probe.libraryVersion, s.mode, net, url, raw,
                     ).copy(networkChangedDuringBatch = changed)
                     log.add(result)
                     _state.update { it.copy(latest = result, history = log.all()) }
@@ -155,12 +157,12 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val r = s.latest ?: return@export "Run a test first"
         val table = Tables.result(r, s.device, exportLabel(r.network, s.includeWifiNameInExports))
-        val base = "pqc_result_${r.library.label}_API${s.device.sdkInt}_${r.mode.name}_${stamp()}"
+        val base = "pqc_result_${r.library.label}_okhttp${OkHttp.VERSION}_API${s.device.sdkInt}_${r.mode.name}_${stamp()}"
         val bmp = TableImageRenderer.render(table)
         val png = try { exporter.savePng(bmp, "$base.png") } finally { bmp.recycle() }
         exporter.saveText(table.toText(), "$base.txt", "text/plain")
         if (share) exporter.share(png, "image/png")
-        "Saved $base.png to Pictures/PQC-POC"
+        "Saved $base.png to Pictures/PQC-POC and $base.txt to Download/PQC-POC"
     }
 
     fun copyResultText() {
@@ -174,10 +176,10 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.history.isEmpty()) return@export "No runs yet"
         val table = Tables.history(s.history, s.device) { exportLabel(it, s.includeWifiNameInExports) }
-        val base = "pqc_history_API${s.device.sdkInt}_${stamp()}"
+        val base = "pqc_history_okhttp${OkHttp.VERSION}_API${s.device.sdkInt}_${stamp()}"
+        exporter.saveText(table.toCsv(), "$base.csv", "text/csv") // first: an oversized image must not lose the CSV
         val bmp = TableImageRenderer.render(table)
         try { exporter.savePng(bmp, "$base.png") } finally { bmp.recycle() }
-        exporter.saveText(table.toCsv(), "$base.csv", "text/csv")
         "Saved $base.png to Pictures/PQC-POC and $base.csv to Download/PQC-POC"
     }
 
@@ -185,7 +187,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.history.isEmpty()) return@export "No runs yet"
         val table = Tables.history(s.history, s.device) { exportLabel(it, s.includeWifiNameInExports) }
-        val base = "pqc_history_API${s.device.sdkInt}_${stamp()}"
+        val base = "pqc_history_okhttp${OkHttp.VERSION}_API${s.device.sdkInt}_${stamp()}"
         val uri = exporter.saveText(table.toCsv(), "$base.csv", "text/csv")
         exporter.share(uri, "text/csv")
         "Saved $base.csv to Download/PQC-POC"
@@ -193,7 +195,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun export(block: () -> String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val msg = try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { "Export failed: ${e.message}" }
+            val msg = try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { "Export failed: ${e.message ?: e.javaClass.simpleName}" }
             _messages.trySend(msg)
         }
     }

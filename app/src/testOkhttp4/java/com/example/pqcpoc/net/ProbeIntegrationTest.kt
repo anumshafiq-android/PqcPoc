@@ -29,8 +29,8 @@ class ProbeIntegrationTest {
         assertEquals(200, a.httpCode); assertEquals(200, b.httpCode)
         assertEquals(a.body, b.body)
         val net = NetworkSnapshot(NetworkType.WIFI, "Test", false)
-        assertEquals(Status.HYBRID, ResultBuilder.build(1, 0, Library.OKHTTP, "x", ConnMode.FRESH, net, a).status)
-        assertEquals(Status.HYBRID, ResultBuilder.build(2, 0, Library.RETROFIT, "x", ConnMode.FRESH, net, b).status)
+        assertEquals(Status.HYBRID, ResultBuilder.build(1, 0, Library.OKHTTP, "x", ConnMode.FRESH, net, url(), a).status)
+        assertEquals(Status.HYBRID, ResultBuilder.build(2, 0, Library.RETROFIT, "x", ConnMode.FRESH, net, url(), b).status)
     }
 
     @Test fun droppedConnectionIsAFailureNotACrashAndNotRetried() = runBlocking {

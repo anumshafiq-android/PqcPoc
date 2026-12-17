@@ -64,4 +64,11 @@ class RedactorTest {
         assertEquals("No network", l.label(NetworkSnapshot(NetworkType.NONE, null, false), true))
         assertEquals("Wi-Fi \"Office\" [VPN/proxy]", l.label(NetworkSnapshot(NetworkType.WIFI, "Office", true), true))
     }
+
+    @Test fun userTypedLabelDoesNotLookLikeASsid() {
+        val n = NetworkSnapshot(NetworkType.WIFI, "Office", false, userLabel = true)
+        assertEquals("Wi-Fi \"Office\" (user label)", NetworkLabeler().label(n, includeName = true))
+        assertEquals("Wi-Fi #1", NetworkLabeler().label(n, includeName = false))
+        assertEquals(n.key, n.copy(userLabel = false).key)
+    }
 }

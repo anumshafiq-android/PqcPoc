@@ -3,6 +3,7 @@ package com.example.pqcpoc.net
 import com.example.pqcpoc.BuildConfig
 import com.example.pqcpoc.model.Library
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttp
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -19,7 +20,7 @@ interface TraceApi {
 /** Retrofit has no TLS of its own: it runs on the same OkHttp client and platform provider. */
 class RetrofitProbe(baseClient: OkHttpClient) : OkHttpBasedProbe(baseClient) {
     override val library = Library.RETROFIT
-    override val libraryVersion = "${BuildConfig.RETROFIT_VERSION} (OkHttp ${BuildConfig.OKHTTP_VERSION})"
+    override val libraryVersion = "${BuildConfig.RETROFIT_VERSION} (OkHttp ${OkHttp.VERSION})"
 
     override suspend fun execute(client: OkHttpClient, url: String): HttpReply {
         val baseUrl = url.toHttpUrl().resolve("/")!!

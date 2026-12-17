@@ -6,6 +6,7 @@ import com.example.pqcpoc.model.ProbeResult
 import com.example.pqcpoc.model.Status
 import com.example.pqcpoc.results.Stats
 import com.example.pqcpoc.trace.ErrorDescriber
+import com.example.pqcpoc.trace.ResultBuilder
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -26,7 +27,7 @@ object Tables {
         val fields = mutableListOf(
             "Timestamp / Run" to "${dateTime.format(Instant.ofEpochMilli(r.timestampUtcMillis))} / Run #${r.runId}",
             "Device / OS" to device.deviceLine,
-            "Networking / Endpoint" to "${r.library.label} ${r.libraryVersion} / Cloudflare trace",
+            "Networking / Endpoint" to "${r.library.label} ${r.libraryVersion} / ${r.url}",
             "TLS provider" to device.tlsProvider,
             "Connection mode" to r.mode.name,
             "Network / Wi-Fi name" to net,
@@ -38,7 +39,7 @@ object Tables {
             "Certificate validation" to certificateText(r),
             "Handshake / total request" to "${r.timings.handshakeMs?.let { "$it ms" } ?: NA} / ${r.timings.totalMs} ms",
             "Session reused" to r.timings.reused.label,
-            "Verification source" to if (r.rawTraceRedacted != null && !r.rawTraceRedacted.startsWith("[non-trace"))
+            "Verification source" to if (r.rawTraceRedacted != null && !r.rawTraceRedacted.startsWith(ResultBuilder.NON_TRACE_PREFIX) && r.kex != null)
                 "Cloudflare trace response: tls, kex" else NA,
             "Status" to r.status.label,
         )

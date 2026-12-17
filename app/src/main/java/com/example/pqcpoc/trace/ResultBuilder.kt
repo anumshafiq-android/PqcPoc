@@ -3,6 +3,8 @@ package com.example.pqcpoc.trace
 import com.example.pqcpoc.model.*
 
 object ResultBuilder {
+    const val NON_TRACE_PREFIX = "[non-trace"
+
     fun build(
         runId: Int,
         timestampUtcMillis: Long,
@@ -10,9 +12,11 @@ object ResultBuilder {
         libraryVersion: String,
         mode: ConnMode,
         network: NetworkSnapshot,
+        url: String,
         raw: RawOutcome,
     ): ProbeResult {
-        val trace = TraceParser.parse(raw.body)
+        val traceLike = isTraceLike(raw.body)
+        val trace = if (traceLike) TraceParser.parse(raw.body) else emptyMap() // never read kex from HTML/free text
         val kex = trace["kex"]
         return ProbeResult(
             runId = runId,
@@ -20,6 +24,7 @@ object ResultBuilder {
             library = library,
             libraryVersion = libraryVersion,
             mode = mode,
+            url = url,
             network = network,
             httpCode = raw.httpCode,
             httpProtocol = trace["http"] ?: raw.httpProtocol,
@@ -34,8 +39,8 @@ object ResultBuilder {
             errorMessage = raw.error?.let { ErrorDescriber.describe(it) },
             rawTraceRedacted = when {
                 raw.body == null -> null
-                isTraceLike(raw.body) -> Redactor.redactTrace(raw.body)
-                else -> "[non-trace response hidden, ${raw.body.length} chars]"
+                traceLike -> Redactor.redactTrace(raw.body)
+                else -> "$NON_TRACE_PREFIX response hidden, ${raw.body.length} chars]"
             },
         )
     }

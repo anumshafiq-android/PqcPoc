@@ -4,6 +4,7 @@ import com.example.pqcpoc.model.Status
 import com.example.pqcpoc.sampleDevice
 import com.example.pqcpoc.sampleResult
 import com.example.pqcpoc.trace.ErrorDescriber
+import com.example.pqcpoc.trace.ResultBuilder
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -62,7 +63,7 @@ class TablesTest {
 
     @Test fun csvEscapesCommasQuotesAndNewlines() {
         val t = Table("t", emptyList(), listOf("a", "b"), listOf(TableRow(listOf("x,y", "say \"hi\"\nok"))), null, emptyList())
-        assertEquals("a,b\n\"x,y\",\"say \"\"hi\"\"\nok\"\n", t.toCsv())
+        assertEquals("# t\na,b\n\"x,y\",\"say \"\"hi\"\"\nok\"\n", t.toCsv())
     }
 
     @Test fun textOutputAlignsColumnsAndKeepsMultilineCells() {
@@ -120,6 +121,27 @@ class TablesTest {
     @Test fun carriageReturnsAreHandled() {
         assertEquals(listOf("ab", "cd"), wrapCell("ab\r\ncd", 10))
         val t = Table("t", emptyList(), listOf("a"), listOf(TableRow(listOf("a\rb"))), null, emptyList())
-        assertEquals("a\n\"a\rb\"\n", t.toCsv())
+        assertEquals("# t\na\n\"a\rb\"\n", t.toCsv())
+    }
+
+    @Test fun endpointShowsActualUrl() {
+        val t = Tables.result(sampleResult(url = "https://example.org/x"), sampleDevice(), "w")
+        assertEquals("OkHttp 4.12.0 / https://example.org/x", value(t, "Networking / Endpoint"))
+    }
+
+    @Test fun verificationSourceNeedsTraceBodyAndKex() {
+        assertEquals("Cloudflare trace response: tls, kex", value(Tables.result(sampleResult(), sampleDevice(), "w"), "Verification source"))
+        val hidden = sampleResult(status = Status.UNVERIFIED, kex = null)
+            .copy(rawTraceRedacted = "${ResultBuilder.NON_TRACE_PREFIX} response hidden, 10 chars]")
+        assertEquals("Unavailable", value(Tables.result(hidden, sampleDevice(), "w"), "Verification source"))
+        val noKex = sampleResult(status = Status.UNVERIFIED, kex = null)
+        assertEquals("Unavailable", value(Tables.result(noKex, sampleDevice(), "w"), "Verification source"))
+    }
+
+    @Test fun failedStatusLabelIsConnectionFailed() = assertEquals("Connection failed", Status.FAILED.label)
+
+    @Test fun csvCarriesTitleHeaderAndFooterAsComments() {
+        val t = Table("Title", listOf("h1", "h2"), listOf("a"), listOf(TableRow(listOf("x"))), null, listOf("f1"))
+        assertEquals("# Title\n# h1\n# h2\na\nx\n# f1\n", t.toCsv())
     }
 }

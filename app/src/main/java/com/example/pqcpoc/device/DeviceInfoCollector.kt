@@ -3,6 +3,7 @@
 import android.os.Build
 import com.example.pqcpoc.BuildConfig
 import com.example.pqcpoc.model.DeviceInfo
+import okhttp3.OkHttp
 import java.security.Security
 import javax.net.ssl.SSLContext
 
@@ -14,7 +15,7 @@ object DeviceInfoCollector {
             model = Build.MODEL,
             osRelease = Build.VERSION.RELEASE,
             sdkInt = Build.VERSION.SDK_INT,
-            okHttpVersion = BuildConfig.OKHTTP_VERSION,
+            okHttpVersion = OkHttp.VERSION,
             retrofitVersion = BuildConfig.RETROFIT_VERSION,
             tlsProvider = active?.let { "${it.name} - ${it.info}" } ?: "Unavailable",
             allProviders = Security.getProviders().map { "${it.name}: ${it.info}" },

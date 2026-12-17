@@ -25,7 +25,7 @@ class NetworkLabeler {
         val base = when (n.type) {
             NetworkType.WIFI -> when {
                 n.name == null -> "Wi-Fi (name unavailable)"
-                includeName -> "Wi-Fi \"${n.name}\""
+                includeName -> "Wi-Fi \"${n.name}\"" + if (n.userLabel) " (user label)" else ""
                 else -> "Wi-Fi #${wifiIds.getOrPut(n.name) { wifiIds.size + 1 }}"
             }
             NetworkType.MOBILE -> "Mobile: ${n.name ?: "unknown carrier"}"

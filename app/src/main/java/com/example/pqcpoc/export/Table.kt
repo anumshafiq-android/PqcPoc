@@ -39,8 +39,12 @@ data class Table(
         }
     }
 
-    fun toCsv(): String =
-        (listOf(columns) + rows.map { it.cells }).joinToString("\n") { r -> r.joinToString(",") { csvEscape(it) } } + "\n"
+    /** Title, header and footer lines become `# ` comment lines so the CSV identifies the device and stack. */
+    fun toCsv(): String = buildString {
+        (listOf(title) + headerLines).forEach { appendLine("# $it") }
+        (listOf(columns) + rows.map { it.cells }).forEach { r -> appendLine(r.joinToString(",") { csvEscape(it) }) }
+        footerLines.forEach { appendLine("# $it") }
+    }
 
     private fun csvEscape(s: String) =
         if (s.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s

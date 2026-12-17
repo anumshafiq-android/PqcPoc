@@ -37,9 +37,11 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     var hasLocation by remember { mutableStateOf(checkLocation(context)) }
     var deniedOnce by rememberSaveable { mutableStateOf(false) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasLocation = granted
-        if (!granted) deniedOnce = true
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        // Targeting 31+, a FINE-only request is ignored: ask for both, but only FINE gives the SSID.
+        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        hasLocation = fine
+        if (!fine) deniedOnce = true // includes "approximate only": settings button offers Precise
         vm.refreshNetwork()
     }
     val owner = LocalLifecycleOwner.current
@@ -68,8 +70,8 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
             if (s.network.vpnOrProxy) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Text(
-                        "VPN or proxy detected. Results may reflect the proxy's TLS, not this app's direct " +
-                            "connection. Turn it off for valid evidence.",
+                        "VPN or proxy detected. The network path differs from a direct connection, so results " +
+                            "describe that path. Turn it off for direct-connection evidence.",
                         Modifier.padding(12.dp),
                     )
                 }
@@ -93,7 +95,9 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
                 SectionCard("Wi-Fi name unavailable") {
                     if (!hasLocation) {
                         Text("Android only shares the Wi-Fi name with apps that have location permission. It is used only to label test results.")
-                        Button(onClick = { permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) }) {
+                        Button(onClick = { permissionLauncher.launch(
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                            ) }) {
                             Text("Allow Wi-Fi name")
                         }
                         if (deniedOnce) {

@@ -19,7 +19,7 @@ class CertificateValidationTest {
     private val net = NetworkSnapshot(NetworkType.OTHER, null, false)
 
     private fun assertRejected(raw: RawOutcome) {
-        val r = ResultBuilder.build(1, 0, Library.OKHTTP, "test", ConnMode.FRESH, net, raw)
+        val r = ResultBuilder.build(1, 0, Library.OKHTTP, "test", ConnMode.FRESH, net, "https://example.invalid/", raw)
         assertEquals(Status.FAILED, r.status)
         assertTrue(r.errorMessage, r.errorMessage!!.startsWith(ErrorDescriber.CERT_FAILED))
     }

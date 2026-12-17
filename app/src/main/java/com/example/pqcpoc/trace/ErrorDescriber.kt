@@ -1,5 +1,6 @@
 package com.example.pqcpoc.trace
 
+import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.CertPathValidatorException
@@ -14,12 +15,24 @@ object ErrorDescriber {
         val summary = when {
             t is UnknownHostException -> "DNS/network unavailable"
             t is SocketTimeoutException -> "Timeout"
+            t is InterruptedIOException && t.message == "timeout" -> "Timeout" // OkHttp callTimeout
             isCertificateFailure(t) -> CERT_FAILED // checked before SSLHandshakeException: cert errors are wrapped in it
             t is SSLHandshakeException -> "TLS handshake failed"
             else -> "Request failed"
         }
-        return "$summary: ${t.message ?: t.javaClass.simpleName}"
+        return "$summary: ${scrub(t.message ?: t.javaClass.simpleName)}"
     }
+
+    private val LOCAL_ADDRESS = Regex("""from /\S+ \(port \d+\)""")
+    private val IPV4 = Regex("""\b\d{1,3}(\.\d{1,3}){3}\b""")
+    // "::" form, or full form with at least 3 colons; plain times like 12:30 have only one colon.
+    private val IPV6 = Regex("""(?<![0-9A-Fa-f:])(?:(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{0,4}|(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?)(?![0-9A-Fa-f:])""")
+
+    /** Exception messages can carry the device's own IP ("from /10.0.0.5 (port 1234)"); never export it. */
+    internal fun scrub(message: String): String = message
+        .replace(LOCAL_ADDRESS, "from [REDACTED]")
+        .replace(IPV4, "[REDACTED]")
+        .replace(IPV6, "[REDACTED]")
 
     private fun isCertificateFailure(t: Throwable): Boolean {
         var c: Throwable? = t

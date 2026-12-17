@@ -7,7 +7,7 @@ enum class Library(val label: String) { OKHTTP("OkHttp"), RETROFIT("Retrofit") }
 enum class Status(val label: String) {
     HYBRID("Hybrid PQC negotiated"),
     CLASSICAL("Classical fallback"),
-    FAILED("Handshake failed"),
+    FAILED("Connection failed"),
     UNVERIFIED("Unverified"),
 }
 
@@ -16,7 +16,13 @@ enum class Reuse(val label: String) { YES("Yes"), NO("No"), UNKNOWN("Unknown") }
 enum class NetworkType { WIFI, MOBILE, OTHER, NONE }
 
 /** name = Wi-Fi SSID, carrier name, or user-typed label; null when unknown. */
-data class NetworkSnapshot(val type: NetworkType, val name: String?, val vpnOrProxy: Boolean) {
+data class NetworkSnapshot(
+    val type: NetworkType,
+    val name: String?,
+    val vpnOrProxy: Boolean,
+    /** True when [name] is the user's typed label, not a system-reported SSID. Not part of [key]. */
+    val userLabel: Boolean = false,
+) {
     val key: String get() = "$type:${name ?: "?"}${if (vpnOrProxy) "+VPN" else ""}"
 }
 
@@ -39,6 +45,7 @@ data class ProbeResult(
     val library: Library,
     val libraryVersion: String,
     val mode: ConnMode,
+    val url: String,
     val network: NetworkSnapshot,
     val httpCode: Int?,
     val httpProtocol: String?,

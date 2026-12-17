@@ -6,6 +6,7 @@ import org.junit.Test
 import javax.net.ssl.SSLHandshakeException
 
 class ResultBuilderTest {
+    private val URL = "https://www.cloudflare.com/cdn-cgi/trace"
     private val net = NetworkSnapshot(NetworkType.WIFI, "Office", false)
 
     private fun raw(body: String?, error: Throwable? = null) = RawOutcome(
@@ -20,7 +21,7 @@ class ResultBuilderTest {
 
     @Test fun hybridTraceBuildsFullResult() {
         val r = ResultBuilder.build(
-            3, 1000L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net,
+            3, 1000L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net, URL,
             raw("ip=203.0.113.9\ntls=TLSv1.3\nkex=X25519MLKEM768\nhttp=http/2\ncolo=LHR"),
         )
         assertEquals(3, r.runId)
@@ -33,11 +34,12 @@ class ResultBuilderTest {
         assertTrue(r.rawTraceRedacted!!.contains("ip=[REDACTED]"))
         assertFalse(r.rawTraceRedacted!!.contains("203.0.113.9"))
         assertNull(r.errorMessage)
+        assertEquals(URL, r.url)
     }
 
     @Test fun failureKeepsErrorDetails() {
         val r = ResultBuilder.build(
-            1, 0L, Library.RETROFIT, "3.0.0", ConnMode.WARM, net, raw(null, SSLHandshakeException("boom")),
+            1, 0L, Library.RETROFIT, "3.0.0", ConnMode.WARM, net, URL, raw(null, SSLHandshakeException("boom")),
         )
         assertEquals(Status.FAILED, r.status)
         assertEquals("SSLHandshakeException", r.errorClass)
@@ -46,7 +48,7 @@ class ResultBuilderTest {
     }
 
     @Test fun missingKexIsUnverified() {
-        val r = ResultBuilder.build(1, 0L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net, raw("tls=TLSv1.3"))
+        val r = ResultBuilder.build(1, 0L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net, URL, raw("tls=TLSv1.3"))
         assertEquals(Status.UNVERIFIED, r.status)
         assertNull(r.kex)
         assertEquals("h2", r.httpProtocol) // falls back to OkHttp's protocol when trace has no http=
@@ -54,11 +56,20 @@ class ResultBuilderTest {
 
     @Test fun nonTraceBodyIsHiddenNotStored() {
         val html = "<html><head><meta charset=\"utf-8\"></head>\n<body>Your IP: 203.0.113.9</body></html>"
-        val r = ResultBuilder.build(1, 0L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net,
+        val r = ResultBuilder.build(1, 0L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net, URL,
             raw(html).copy(httpCode = 403))
         assertEquals(Status.UNVERIFIED, r.status)
         assertEquals(403, r.httpCode)
         assertFalse(r.rawTraceRedacted!!.contains("203.0.113.9"))
         assertTrue(r.rawTraceRedacted!!.startsWith("[non-trace response hidden"))
+    }
+
+    @Test fun nonTraceBodyNeverYieldsKex() {
+        val html = "<html>\nkex=X25519MLKEM768\ntls=TLSv1.3\n</html>"
+        val r = ResultBuilder.build(1, 0L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net, URL, raw(html))
+        assertNull(r.kex)
+        assertNull(r.tlsVersionTrace)
+        assertNotEquals(Status.HYBRID, r.status)
+        assertTrue(r.rawTraceRedacted!!.startsWith(ResultBuilder.NON_TRACE_PREFIX))
     }
 }
