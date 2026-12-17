@@ -72,4 +72,31 @@ class ResultBuilderTest {
         assertNotEquals(Status.HYBRID, r.status)
         assertTrue(r.rawTraceRedacted!!.startsWith(ResultBuilder.NON_TRACE_PREFIX))
     }
+
+    @Test fun copiesTlsProviderAndLocalGroup() {
+        val r = ResultBuilder.build(
+            1, 0L, Library.CONSCRYPT, "4.12.0 + 2.10.0", ConnMode.FRESH, net, URL,
+            raw("tls=TLSv1.3\nkex=X25519MLKEM768").copy(
+                tlsProvider = "Conscrypt 2.10.0 (bundled)", kexLocal = "X25519MLKEM768",
+            ),
+        )
+        assertEquals("Conscrypt 2.10.0 (bundled)", r.tlsProvider)
+        assertEquals("X25519MLKEM768", r.kexLocal)
+        assertEquals(Status.HYBRID, r.status)
+    }
+
+    @Test fun localGroupNeverDecidesStatus() {
+        val classical = ResultBuilder.build(
+            1, 0L, Library.CONSCRYPT, "v", ConnMode.FRESH, net, URL,
+            raw("tls=TLSv1.3\nkex=X25519").copy(kexLocal = "X25519MLKEM768"),
+        )
+        assertEquals(Status.CLASSICAL, classical.status)
+        val failed = ResultBuilder.build(
+            2, 0L, Library.CONSCRYPT, "v", ConnMode.FRESH, net, URL,
+            raw(null, SSLHandshakeException("boom")).copy(kexLocal = "X25519MLKEM768"),
+        )
+        assertEquals(Status.FAILED, failed.status)
+    }
+
+    @Test fun libraryConscryptHasReadableLabel() = assertEquals("OkHttp + Conscrypt", Library.CONSCRYPT.label)
 }

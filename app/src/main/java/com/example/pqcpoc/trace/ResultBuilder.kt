@@ -42,6 +42,8 @@ object ResultBuilder {
                 traceLike -> Redactor.redactTrace(raw.body)
                 else -> "$NON_TRACE_PREFIX response hidden, ${raw.body.length} chars]"
             },
+            tlsProvider = raw.tlsProvider,
+            kexLocal = raw.kexLocal,
         )
     }
 

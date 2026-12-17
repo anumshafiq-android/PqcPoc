@@ -2,7 +2,11 @@ package com.example.pqcpoc.model
 
 enum class ConnMode { FRESH, WARM }
 
-enum class Library(val label: String) { OKHTTP("OkHttp"), RETROFIT("Retrofit") }
+enum class Library(val label: String) {
+    OKHTTP("OkHttp"),
+    RETROFIT("Retrofit"),
+    CONSCRYPT("OkHttp + Conscrypt"),
+}
 
 enum class Status(val label: String) {
     HYBRID("Hybrid PQC negotiated"),
@@ -37,6 +41,10 @@ data class RawOutcome(
     val cipherSuite: String?,
     val timings: Timings,
     val error: Throwable?,
+    /** TLS provider this run used, e.g. "AndroidOpenSSL - …" or "Conscrypt 2.10.0 (bundled)". */
+    val tlsProvider: String? = null,
+    /** Key-exchange group reported by the phone's TLS stack; only bundled Conscrypt can report it. */
+    val kexLocal: String? = null,
 )
 
 data class ProbeResult(
@@ -60,6 +68,9 @@ data class ProbeResult(
     val errorMessage: String?,
     val rawTraceRedacted: String?,
     val networkChangedDuringBatch: Boolean = false,
+    val tlsProvider: String? = null,
+    /** Corroboration only: status is decided from Cloudflare's kex, never from this. */
+    val kexLocal: String? = null,
 )
 
 data class DeviceInfo(
