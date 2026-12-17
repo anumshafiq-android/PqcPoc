@@ -8,6 +8,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
+internal const val MAX_BODY_BYTES = 65_536L
+
+/** Reads at most MAX_BODY_BYTES as UTF-8. The caller closes the response. */
+internal fun readCapped(body: okhttp3.ResponseBody): String {
+    val src = body.source()
+    src.request(MAX_BODY_BYTES)
+    return src.buffer.readUtf8(minOf(src.buffer.size, MAX_BODY_BYTES))
+}
+
 interface TlsProbe {
     val library: Library
     val libraryVersion: String
@@ -36,7 +45,7 @@ abstract class OkHttpBasedProbe(private val baseClient: OkHttpClient) : TlsProbe
             RawOutcome(reply.code, reply.protocol, reply.body, reply.tlsVersion, reply.cipherSuite, listener.timings(), null)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             RawOutcome(null, null, null, null, null, listener.timings(), e)
         }
     }

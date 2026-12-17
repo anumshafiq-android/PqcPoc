@@ -39,11 +39,13 @@ class ProbeIntegrationTest {
         val raw = OkHttpProbe(HttpClientFactory.create()).run(url(), ConnMode.FRESH)
         assertNotNull(raw.error) // retryOnConnectionFailure(false): exactly one attempt
         assertNull(raw.httpCode)
+        assertEquals(Reuse.NO, raw.timings.reused)
     }
 
     @Test fun invalidUrlIsAFailureNotACrash() = runBlocking {
         val raw = RetrofitProbe(HttpClientFactory.create()).run("not a url", ConnMode.FRESH)
         assertNotNull(raw.error)
+        assertTrue(raw.timings.totalMs < 5_000)
     }
 
     @Test fun warmSecondCallReusesTheConnection() = runBlocking {
@@ -68,5 +70,23 @@ class ProbeIntegrationTest {
         val raw = OkHttpProbe(HttpClientFactory.create()).run(url(), ConnMode.FRESH)
         assertTrue(raw.timings.totalMs >= 0)
         assertNull(raw.timings.handshakeMs) // plain HTTP mock: no TLS handshake events
+    }
+
+    @Test fun redirectsAreReportedNotFollowed() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/elsewhere"))
+        server.enqueue(MockResponse().setBody(trace))
+        val raw = OkHttpProbe(HttpClientFactory.create()).run(url(), ConnMode.FRESH)
+        assertNull(raw.error)
+        assertEquals(302, raw.httpCode)
+    }
+
+    @Test fun bodiesAreCapped() = runBlocking {
+        repeat(2) { server.enqueue(MockResponse().setBody("a".repeat(200_000))) }
+        val client = HttpClientFactory.create()
+        val a = OkHttpProbe(client).run(url(), ConnMode.FRESH)
+        val b = RetrofitProbe(client).run(url(), ConnMode.FRESH)
+        assertNull(a.error); assertNull(b.error)
+        assertEquals(65_536, a.body!!.length)
+        assertEquals(65_536, b.body!!.length)
     }
 }

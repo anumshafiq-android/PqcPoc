@@ -15,7 +15,7 @@ class OkHttpProbe(baseClient: OkHttpClient) : OkHttpBasedProbe(baseClient) {
             HttpReply(
                 code = r.code,
                 protocol = r.protocol.toString(),
-                body = r.body?.string(), // body is nullable in OkHttp 4, non-null in 5; ?. compiles for both
+                body = r.body?.let { readCapped(it) }, // body is nullable in OkHttp 4, non-null in 5; ?. compiles for both
                 tlsVersion = r.handshake?.tlsVersion?.javaName,
                 cipherSuite = r.handshake?.cipherSuite?.javaName,
             )

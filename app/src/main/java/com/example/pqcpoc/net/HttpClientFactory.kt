@@ -12,5 +12,10 @@ object HttpClientFactory {
         .retryOnConnectionFailure(false) // one run = one attempt
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(false) // one run = one request; a 3xx is reported as-is
+        .followSslRedirects(false)
+        .applyFlavorTuning()
         .build()
 }

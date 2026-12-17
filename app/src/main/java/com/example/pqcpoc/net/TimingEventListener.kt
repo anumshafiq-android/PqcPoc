@@ -12,7 +12,7 @@ import java.net.Proxy
 
 /** One instance per call. Measures TLS handshake separately from total request time. */
 class TimingEventListener : EventListener() {
-    @Volatile private var callStart = 0L
+    @Volatile private var callStart = System.nanoTime()
     @Volatile private var callEnd: Long? = null
     @Volatile private var secureStart: Long? = null
     @Volatile private var secureEnd: Long? = null
@@ -33,9 +33,9 @@ class TimingEventListener : EventListener() {
         val e = secureEnd
         val handshakeMs = if (s != null && e != null) (e - s) / 1_000_000 else null
         val reused = when {
-            !connectionAcquired -> Reuse.UNKNOWN
             connectStarted -> Reuse.NO
-            else -> Reuse.YES
+            connectionAcquired -> Reuse.YES
+            else -> Reuse.UNKNOWN
         }
         return Timings(handshakeMs, (end - callStart) / 1_000_000, reused)
     }
