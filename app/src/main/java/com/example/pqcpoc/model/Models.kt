@@ -10,6 +10,8 @@ enum class Library(val label: String) {
     PLAY_SERVICES_PQC("OkHttp + Play services TLS, PQC requested"),
     OKHTTP_PQC("OkHttp, PQC requested"),
     RETROFIT_PQC("Retrofit, PQC requested"),
+    URLCONNECTION("HttpsURLConnection"),
+    URLCONNECTION_PQC("HttpsURLConnection, PQC requested"),
 }
 
 enum class Status(val label: String) {
