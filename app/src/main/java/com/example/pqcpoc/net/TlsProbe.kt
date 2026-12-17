@@ -35,18 +35,37 @@ data class HttpReply(
 abstract class OkHttpBasedProbe(private val baseClient: OkHttpClient) : TlsProbe {
     protected abstract suspend fun execute(client: OkHttpClient, url: String): HttpReply
 
+    /** TLS provider this probe uses; platform probes report the platform default. */
+    protected open val tlsProviderLabel: String? get() = platformLabel
+
+    /** Lets a probe change the per-run client (e.g. its SSLSocketFactory). Must keep certificate validation. */
+    protected open fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = builder
+
+    /** Phone-side key-exchange group for this socket, if the TLS stack can report it. */
+    protected open fun localGroup(socket: java.net.Socket): String? = null
+
     override suspend fun run(url: String, mode: ConnMode): RawOutcome = withContext(Dispatchers.IO) {
         if (mode == ConnMode.FRESH) baseClient.connectionPool.evictAll()
-        val listener = TimingEventListener()
+        val listener = TimingEventListener(::localGroup)
         // newBuilder() shares the connection pool, so WARM reuse works across runs.
-        val client = baseClient.newBuilder().eventListener(listener).build()
+        val client = customize(baseClient.newBuilder()).eventListener(listener).build()
         try {
             val reply = execute(client, url)
-            RawOutcome(reply.code, reply.protocol, reply.body, reply.tlsVersion, reply.cipherSuite, listener.timings(), null)
+            RawOutcome(
+                reply.code, reply.protocol, reply.body, reply.tlsVersion, reply.cipherSuite, listener.timings(), null,
+                tlsProvider = tlsProviderLabel, kexLocal = listener.kexLocal(),
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            RawOutcome(null, null, null, null, null, listener.timings(), e)
+            RawOutcome(
+                null, null, null, null, null, listener.timings(), e,
+                tlsProvider = tlsProviderLabel, kexLocal = listener.kexLocal(),
+            )
         }
+    }
+
+    private companion object {
+        val platformLabel: String by lazy { TlsProviders.platformLabel() }
     }
 }

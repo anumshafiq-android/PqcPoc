@@ -11,21 +11,30 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 
 /** One instance per call. Measures TLS handshake separately from total request time. */
-class TimingEventListener : EventListener() {
+class TimingEventListener(
+    /** Reads the negotiated key-exchange group from the connection's socket; null when the TLS stack can't say. */
+    private val groupReader: (java.net.Socket) -> String? = { null },
+) : EventListener() {
     @Volatile private var callStart = System.nanoTime()
     @Volatile private var callEnd: Long? = null
     @Volatile private var secureStart: Long? = null
     @Volatile private var secureEnd: Long? = null
     @Volatile private var connectStarted = false
     @Volatile private var connectionAcquired = false
+    @Volatile private var kexLocal: String? = null
 
     override fun callStart(call: Call) { callStart = System.nanoTime() }
     override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) { connectStarted = true }
     override fun secureConnectStart(call: Call) { secureStart = System.nanoTime() }
     override fun secureConnectEnd(call: Call, handshake: Handshake?) { secureEnd = System.nanoTime() }
-    override fun connectionAcquired(call: Call, connection: Connection) { connectionAcquired = true }
+    override fun connectionAcquired(call: Call, connection: Connection) {
+        connectionAcquired = true
+        kexLocal = runCatching { groupReader(connection.socket()) }.getOrNull()
+    }
     override fun callEnd(call: Call) { callEnd = System.nanoTime() }
     override fun callFailed(call: Call, ioe: IOException) { callEnd = System.nanoTime() }
+
+    fun kexLocal(): String? = kexLocal
 
     fun timings(): Timings {
         val end = callEnd ?: System.nanoTime()

@@ -3,6 +3,7 @@ package com.example.pqcpoc.net
 import com.example.pqcpoc.model.*
 import com.example.pqcpoc.trace.ResultBuilder
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -10,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import java.net.Socket
 
 class ProbeIntegrationTest {
     private lateinit var server: MockWebServer
@@ -88,5 +90,45 @@ class ProbeIntegrationTest {
         assertNull(a.error); assertNull(b.error)
         assertEquals(65_536, a.body!!.length)
         assertEquals(65_536, b.body!!.length)
+    }
+
+    @Test fun platformProbesRecordThePlatformProviderAndNoLocalGroup() = runBlocking {
+        server.enqueue(MockResponse().setBody(trace))
+        val raw = OkHttpProbe(HttpClientFactory.create()).run(url(), ConnMode.FRESH)
+        assertNull(raw.error)
+        assertEquals(TlsProviders.platformLabel(), raw.tlsProvider)
+        assertNull(raw.kexLocal)
+    }
+
+    @Test fun subclassHooksSetProviderCustomiseClientAndReadLocalGroup() = runBlocking {
+        server.enqueue(MockResponse().setBody(trace))
+        val probe = object : OkHttpBasedProbe(HttpClientFactory.create()) {
+            override val library = Library.CONSCRYPT
+            override val libraryVersion = "test"
+            override val tlsProviderLabel: String? = "Test provider"
+            override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder =
+                builder.addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("X-Probe", "custom").build()) }
+            override fun localGroup(socket: Socket): String? = "TEST-GROUP"
+            override suspend fun execute(client: OkHttpClient, url: String) = executeGet(client, url)
+        }
+        val raw = probe.run(url(), ConnMode.FRESH)
+        assertNull(raw.error)
+        assertEquals("Test provider", raw.tlsProvider)
+        assertEquals("TEST-GROUP", raw.kexLocal)
+        assertEquals("custom", server.takeRequest().getHeader("X-Probe"))
+    }
+
+    @Test fun localGroupIsAlsoReadOnAWarmReusedConnection() = runBlocking {
+        repeat(2) { server.enqueue(MockResponse().setBody(trace)) }
+        val probe = object : OkHttpBasedProbe(HttpClientFactory.create()) {
+            override val library = Library.CONSCRYPT
+            override val libraryVersion = "test"
+            override fun localGroup(socket: Socket): String? = "TEST-GROUP"
+            override suspend fun execute(client: OkHttpClient, url: String) = executeGet(client, url)
+        }
+        probe.run(url(), ConnMode.FRESH)
+        val warm = probe.run(url(), ConnMode.WARM)
+        assertEquals(Reuse.YES, warm.timings.reused)
+        assertEquals("TEST-GROUP", warm.kexLocal)
     }
 }
