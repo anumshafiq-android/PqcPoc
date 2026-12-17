@@ -8,10 +8,12 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.GET
+import retrofit2.http.Streaming
 import retrofit2.http.Url
 
 interface TraceApi {
-    @GET suspend fun trace(@Url url: String): Response<ResponseBody>
+    /** @Streaming avoids full buffering of 2xx bodies; Retrofit still fully buffers non-2xx error bodies (accepted limitation). */
+    @Streaming @GET suspend fun trace(@Url url: String): Response<ResponseBody>
 }
 
 /** Retrofit has no TLS of its own: it runs on the same OkHttp client and platform provider. */
