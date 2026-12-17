@@ -23,6 +23,7 @@ object CronetEngines {
             try {
                 Tasks.await(CronetProviderInstaller.installProvider(context), 30, TimeUnit.SECONDS)
             } catch (e: Exception) {
+                if (e is InterruptedException) Thread.currentThread().interrupt()
                 throw CronetUnavailable("Play services Cronet could not be installed: ${(e.cause ?: e).message ?: e.javaClass.simpleName}", e)
             }
         }
@@ -31,9 +32,13 @@ object CronetEngines {
             ?: throw CronetUnavailable(
                 "${source.providerName} not available (found: ${all.joinToString { it.name + if (it.isEnabled) "" else " (disabled)" }})",
             )
-        return provider.createBuilder()
-            .enableHttp2(true)
-            .enableQuic(false) // TLS over TCP, like the other options
-            .build()
+        return try {
+            provider.createBuilder()
+                .enableHttp2(true)
+                .enableQuic(false) // TLS over TCP, like the other options
+                .build()
+        } catch (t: Throwable) { // e.g. UnsatisfiedLinkError for an ABI without libcronet, or a Play services module load failure
+            throw CronetUnavailable("${source.providerName} could not start: ${t.message ?: t.javaClass.simpleName}", t)
+        }
     }
 }

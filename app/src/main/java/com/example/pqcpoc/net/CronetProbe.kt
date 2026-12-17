@@ -88,7 +88,7 @@ internal fun cronetGet(engine: CronetEngine, url: String, executor: Executor, ti
     finished.await(2, TimeUnit.SECONDS) // metrics arrive just after the callback
     failure.get()?.let { throw it }
     val i = info.get() ?: throw IOException("Cronet returned no response")
-    return CronetReply(i.httpStatusCode, i.negotiatedProtocol.ifEmpty { null }, body.toString(Charsets.UTF_8.name()), metrics.get())
+    return CronetReply(i.httpStatusCode, i.negotiatedProtocol?.takeIf { it.isNotEmpty() }, body.toString(Charsets.UTF_8.name()), metrics.get())
 }
 
 /**
@@ -98,7 +98,8 @@ internal fun cronetGet(engine: CronetEngine, url: String, executor: Executor, ti
  */
 class CronetProbe(private val context: Context, private val source: CronetSource) : TlsProbe {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-    private var engine: CronetEngine? = null // only touched inside run(); runs never overlap
+    private val lock = Any() // guards engine: close() can come from another thread while a run is going
+    @Volatile private var engine: CronetEngine? = null
     @Volatile private var engineLabel: String? = null
 
     override val library = when (source) {
@@ -128,21 +129,22 @@ class CronetProbe(private val context: Context, private val source: CronetSource
         }
     }
 
-    private fun engineFor(mode: ConnMode): CronetEngine {
+    private fun engineFor(mode: ConnMode): CronetEngine = synchronized(lock) {
         if (mode == ConnMode.FRESH) shutdownEngine()
-        return engine ?: CronetEngines.create(context, source).also {
+        engine ?: CronetEngines.create(context, source).also {
             engine = it
             engineLabel = "Cronet ${it.versionString} (${source.providerName})"
         }
     }
 
-    private fun shutdownEngine() {
+    private fun shutdownEngine() = synchronized(lock) {
         runCatching { engine?.shutdown() }
         engine = null
+        engineLabel = null
     }
 
-    /** Releases the engine and its thread; call when the app is done with the probe. */
-    fun close() {
+    /** Releases the engine and its thread; call when the app is done with the probe. Safe to call more than once. */
+    fun close() = synchronized(lock) {
         shutdownEngine()
         executor.shutdown()
     }

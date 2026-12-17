@@ -80,4 +80,9 @@ class ErrorDescriberTest {
         val e = object : CronetException("Exception in CronetUrlRequest: net::ERR_CERT_DATE_INVALID", null) {}
         assertTrue(ErrorDescriber.describe(e).startsWith(ErrorDescriber.CERT_FAILED))
     }
+
+    @Test fun cronetCertificateTransparencyErrorIsCertificateFailure() {
+        val e = object : CronetException("Exception in CronetUrlRequest: net::ERR_CERTIFICATE_TRANSPARENCY_REQUIRED", null) {}
+        assertTrue(ErrorDescriber.describe(e).startsWith(ErrorDescriber.CERT_FAILED))
+    }
 }

@@ -39,11 +39,14 @@ object ErrorDescriber {
         .replace(IPV4, "[REDACTED]")
         .replace(IPV6, "[REDACTED]")
 
+    /** Chromium net error names that mean the certificate (or its pin) was rejected. */
+    private val CRONET_CERT_ERRORS = listOf("ERR_CERT_", "ERR_CERTIFICATE_", "ERR_SSL_PINNED_KEY_NOT_IN_CERT_CHAIN")
+
     private fun isCertificateFailure(t: Throwable): Boolean {
         var c: Throwable? = t
         while (c != null) {
             if (c is SSLPeerUnverifiedException || c is CertificateException || c is CertPathValidatorException) return true
-            if (c is CronetException && c.message?.contains("ERR_CERT_") == true) return true
+            if (c is CronetException && c.message?.let { m -> CRONET_CERT_ERRORS.any { it in m } } == true) return true
             c = c.cause
         }
         return false
