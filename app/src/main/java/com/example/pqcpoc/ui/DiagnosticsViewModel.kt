@@ -9,6 +9,7 @@ import com.example.pqcpoc.export.EvidenceExporter
 import com.example.pqcpoc.export.TableImageRenderer
 import com.example.pqcpoc.export.Tables
 import com.example.pqcpoc.model.*
+import com.example.pqcpoc.net.ConscryptProbe
 import com.example.pqcpoc.net.HttpClientFactory
 import com.example.pqcpoc.net.OkHttpProbe
 import com.example.pqcpoc.net.RetrofitProbe
@@ -64,6 +65,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     private val probes: Map<Library, TlsProbe> = mapOf(
         Library.OKHTTP to OkHttpProbe(baseClient),
         Library.RETROFIT to RetrofitProbe(baseClient),
+        Library.CONSCRYPT to ConscryptProbe(baseClient),
     )
     private val _state = MutableStateFlow(UiState(device = DeviceInfoCollector.collect()))
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -150,13 +152,16 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Exports ----
 
     private fun exportLabel(n: NetworkSnapshot, includeName: Boolean) = exportLabeler.label(n, includeName)
+    /** "OkHttp + Conscrypt" -> "OkHttp-Conscrypt" so filenames carry no spaces or '+'. */
+    private fun fileTag(library: Library) = library.label.replace(Regex("[^A-Za-z0-9]+"), "-")
+
     private fun stamp(): String = STAMP.format(Instant.now())
 
     fun saveResultImage(share: Boolean = false) = export {
         val s = _state.value
         val r = s.latest ?: return@export "Run a test first"
         val table = Tables.result(r, s.device, exportLabel(r.network, s.includeWifiNameInExports))
-        val base = "pqc_result_${r.library.label}_okhttp${OkHttp.VERSION}_API${s.device.sdkInt}_${r.mode.name}_${stamp()}"
+        val base = "pqc_result_${fileTag(r.library)}_okhttp${OkHttp.VERSION}_API${s.device.sdkInt}_${r.mode.name}_${stamp()}"
         val bmp = TableImageRenderer.render(table)
         val png = try { exporter.savePng(bmp, "$base.png") } finally { bmp.recycle() }
         exporter.saveText(table.toText(), "$base.txt", "text/plain")

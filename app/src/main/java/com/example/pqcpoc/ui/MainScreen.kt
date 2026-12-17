@@ -83,6 +83,7 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
                 MonoText(s.device.deviceLine)
                 MonoText("OkHttp ${s.device.okHttpVersion} · Retrofit ${s.device.retrofitVersion}")
                 MonoText("TLS provider: ${s.device.tlsProvider}")
+                MonoText("Bundled Conscrypt: ${s.device.bundledConscryptVersion ?: "Unavailable"}")
                 MonoText("Network: ${vm.displayLabel(s.network)}")
                 TextButton(onClick = { expanded = !expanded }) {
                     Text(if (expanded) "Hide security providers" else "Show all security providers")
@@ -185,15 +186,17 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChoiceRow(
     label: String, options: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit, enabled: Boolean,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.width(64.dp))
-        options.forEach { o ->
-            FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(name(o)) }, enabled = enabled)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { o ->
+                FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(name(o)) }, enabled = enabled)
+            }
         }
     }
 }
