@@ -7,6 +7,10 @@
     <!-- Wi-Fi name (SSID) is location data on Android; FINE requires COARSE to be declared too -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Read Google Play services' version for the Play services TLS option (package visibility, API 30+) -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+    </queries>
 
     <application
         android:allowBackup="false"

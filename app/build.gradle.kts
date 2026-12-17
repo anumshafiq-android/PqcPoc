@@ -8,6 +8,7 @@ val okhttp4Version = "4.12.0"
 val okhttp5Version = "5.1.0"
 val retrofitVersion = "3.0.0"
 val conscryptVersion = "2.10.0"
+val playServicesBasementVersion = "18.12.0"
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
@@ -74,6 +75,7 @@ dependencies {
     "okhttp5Implementation"("com.squareup.okhttp3:okhttp:$okhttp5Version")
     implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
     implementation("org.conscrypt:conscrypt-android:$conscryptVersion") // PQC: bundled TLS with X25519MLKEM768
+    implementation("com.google.android.gms:play-services-basement:$playServicesBasementVersion") // PQC: ProviderInstaller (Play services TLS)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

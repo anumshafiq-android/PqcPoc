@@ -32,8 +32,10 @@ services.
 ## Components
 
 ### Dependency
-`com.google.android.gms:play-services-base:18.11.1` (latest release on Google Maven on 2026-12-17). It contains
-`com.google.android.gms.security.ProviderInstaller`. No R8 rule changes expected; the library ships its own.
+`com.google.android.gms:play-services-basement:18.12.0`. It contains
+`com.google.android.gms.security.ProviderInstaller` and the Play services exceptions (checked in the AAR), so the
+larger `play-services-base` is not needed. minSdk 24, no minimum compileSdk. The manifest declares
+`<queries><package android:name="com.google.android.gms"/></queries>` so the app can read Play services' version.
 
 ### `net/PlayServicesTls.kt` (new)
 - `install(context): Provider`: calls `ProviderInstaller.installIfNeeded(context)` once (guarded, on the IO
@@ -52,7 +54,9 @@ Built on `OkHttpBasedProbe`, mirroring `ConscryptProbe`:
   and OkHttp's default hostname verifier.
 - `tlsProviderLabel`: `"<provider name> <provider version> (Play services <versionName>)"`.
 - `localGroup` returns null: Play services' Conscrypt classes are not a public API.
-- Constructed with `requestPqc: Boolean`. When true, `execute` wraps the call in `withNamedGroups(...)`.
+- Constructed with `requestPqc: Boolean`, the Play services version, and a `providerSource: () -> Provider`
+  (the app passes `{ PlayServicesTls.provider(context) }`; JVM tests pass a stand-in provider). When `requestPqc`
+  is true, `execute` wraps the call in `withNamedGroups(...)`.
 - Install failures are thrown inside the run, so they become a failed run with the reason, never a crash.
 
 ### `net/NamedGroupsProperty.kt` (new)
@@ -66,6 +70,8 @@ Safe because runs never overlap: the Run buttons are disabled while a run is in 
 `tlsProviderLabel` reports that pinned provider (name and info), not the first provider in the app-wide list.
 Before this change the default provider was already `AndroidOpenSSL`, so results should match Phase 1;
 a spot-check on one phone confirms it.
+When `AndroidOpenSSL` is not registered (JVM unit tests), runs keep OkHttp's default TLS and the label falls back
+to the default provider.
 
 ### Socket class on every run
 `TimingEventListener.connectionAcquired` also records `connection.socket().javaClass.name`. New field
@@ -76,7 +82,8 @@ Expected prefixes: `com.google.android.gms.org.conscrypt` (Play services), `com.
 ### UI and files
 - The two new options appear in the existing Library `ChoiceRow`.
 - The device line shows the Play services version.
-- `fileTag` gives `playservices` and `playservices_pqc` for saved files.
+- Saved file names keep the existing label-based tag: `OkHttp-Play-services-TLS` and
+  `OkHttp-Play-services-TLS-PQC-requested`.
 
 ## Status rule
 
