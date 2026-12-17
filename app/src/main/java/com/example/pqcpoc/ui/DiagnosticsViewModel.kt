@@ -80,7 +80,6 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         networkInfo.stop()
         baseClient.dispatcher.executorService.shutdown()
-        baseClient.connectionPool.evictAll()
     }
 
     fun displayLabel(n: NetworkSnapshot): String = displayLabeler.label(n, includeName = true)

@@ -1,4 +1,4 @@
-﻿package com.example.pqcpoc.device
+package com.example.pqcpoc.device
 
 import android.os.Build
 import com.example.pqcpoc.BuildConfig
@@ -22,4 +22,3 @@ object DeviceInfoCollector {
         )
     }
 }
-

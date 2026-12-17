@@ -1,4 +1,4 @@
-﻿package com.example.pqcpoc.device
+package com.example.pqcpoc.device
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -51,35 +51,35 @@ class NetworkInfoProvider(context: Context) {
     private fun makeCallback(): ConnectivityManager.NetworkCallback =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = capsChanged(network, caps)
-                override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = linkChanged(network, lp)
-                override fun onLost(network: Network) = lost(network)
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = capsChanged(this, network, caps)
+                override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = linkChanged(this, network, lp)
+                override fun onLost(network: Network) = lost(this, network)
             }
         } else {
             object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = capsChanged(network, caps)
-                override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = linkChanged(network, lp)
-                override fun onLost(network: Network) = lost(network)
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = capsChanged(this, network, caps)
+                override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = linkChanged(this, network, lp)
+                override fun onLost(network: Network) = lost(this, network)
             }
         }
 
-    private fun capsChanged(network: Network, caps: NetworkCapabilities) {
-        if (callback == null) return
+    private fun capsChanged(source: ConnectivityManager.NetworkCallback, network: Network, caps: NetworkCapabilities) {
+        if (callback !== source) return
         if (network != current) lastLp = null
         current = network
         lastCaps = caps
         update(caps, lastLp)
     }
 
-    private fun linkChanged(network: Network, lp: LinkProperties) {
-        if (callback == null) return
+    private fun linkChanged(source: ConnectivityManager.NetworkCallback, network: Network, lp: LinkProperties) {
+        if (callback !== source) return
         if (network != current) return
         lastLp = lp
         lastCaps?.let { update(it, lp) }
     }
 
-    private fun lost(network: Network) {
-        if (callback == null || network != current) return
+    private fun lost(source: ConnectivityManager.NetworkCallback, network: Network) {
+        if (callback !== source || network != current) return
         current = null
         lastCaps = null
         lastLp = null
