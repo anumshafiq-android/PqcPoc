@@ -12,6 +12,8 @@ enum class Library(val label: String) {
     RETROFIT_PQC("Retrofit, PQC requested"),
     URLCONNECTION("HttpsURLConnection"),
     URLCONNECTION_PQC("HttpsURLConnection, PQC requested"),
+    CRONET_PLAY("Cronet (Play services)"),
+    CRONET_EMBEDDED("Cronet (embedded)"),
 }
 
 enum class Status(val label: String) {

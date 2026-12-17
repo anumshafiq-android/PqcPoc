@@ -1,6 +1,8 @@
 package com.example.pqcpoc.trace
 
+import com.example.pqcpoc.net.CronetUnavailable
 import com.example.pqcpoc.net.PlayServicesTlsUnavailable
+import org.chromium.net.CronetException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,5 +67,17 @@ class ErrorDescriberTest {
             "Play services TLS unavailable: Google Play services is not available (code 1)",
             ErrorDescriber.describe(PlayServicesTlsUnavailable("Google Play services is not available (code 1)")),
         )
+    }
+
+    @Test fun cronetUnavailableNamesTheReason() {
+        assertEquals(
+            "Cronet unavailable: App-Packaged-Cronet-Provider not available",
+            ErrorDescriber.describe(CronetUnavailable("App-Packaged-Cronet-Provider not available")),
+        )
+    }
+
+    @Test fun cronetCertificateErrorsAreCertificateFailures() {
+        val e = object : CronetException("Exception in CronetUrlRequest: net::ERR_CERT_DATE_INVALID", null) {}
+        assertTrue(ErrorDescriber.describe(e).startsWith(ErrorDescriber.CERT_FAILED))
     }
 }

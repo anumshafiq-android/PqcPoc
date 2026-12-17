@@ -1,6 +1,8 @@
 package com.example.pqcpoc.trace
 
+import com.example.pqcpoc.net.CronetUnavailable
 import com.example.pqcpoc.net.PlayServicesTlsUnavailable
+import org.chromium.net.CronetException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -15,6 +17,7 @@ object ErrorDescriber {
     fun describe(t: Throwable): String {
         val summary = when {
             t is PlayServicesTlsUnavailable -> "Play services TLS unavailable"
+            t is CronetUnavailable -> "Cronet unavailable"
             t is UnknownHostException -> "DNS/network unavailable"
             t is SocketTimeoutException -> "Timeout"
             t is InterruptedIOException && t.message == "timeout" -> "Timeout" // OkHttp callTimeout
@@ -40,6 +43,7 @@ object ErrorDescriber {
         var c: Throwable? = t
         while (c != null) {
             if (c is SSLPeerUnverifiedException || c is CertificateException || c is CertPathValidatorException) return true
+            if (c is CronetException && c.message?.contains("ERR_CERT_") == true) return true
             c = c.cause
         }
         return false

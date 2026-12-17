@@ -9,6 +9,8 @@ val okhttp5Version = "5.1.0"
 val retrofitVersion = "3.0.0"
 val conscryptVersion = "2.10.0"
 val playServicesBasementVersion = "18.12.0"
+val cronetEmbeddedVersion = "500.1.0"
+val playServicesCronetVersion = "18.1.1"
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
@@ -76,6 +78,8 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
     implementation("org.conscrypt:conscrypt-android:$conscryptVersion") // PQC: bundled TLS with X25519MLKEM768
     implementation("com.google.android.gms:play-services-basement:$playServicesBasementVersion") // PQC: ProviderInstaller (Play services TLS)
+    implementation("org.chromium.net:cronet-embedded:$cronetEmbeddedVersion") // PQC: Cronet bundled in the app (Chromium 155)
+    implementation("com.google.android.gms:play-services-cronet:$playServicesCronetVersion") // PQC: Cronet from Google Play services
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
