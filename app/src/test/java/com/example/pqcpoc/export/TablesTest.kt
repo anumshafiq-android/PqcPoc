@@ -208,4 +208,20 @@ class TablesTest {
         ) { "n" }
         assertTrue(mixed.headerLines.contains("Bundled TLS (OkHttp + Conscrypt rows): Conscrypt 2.10.0 (bundled)"))
     }
+
+    @Test fun historyListsEveryDistinctBundledProvider() {
+        val t = Tables.history(
+            listOf(
+                sampleResult(runId = 1, library = Library.CONSCRYPT, tlsProvider = "Conscrypt 2.10.0 (bundled)"),
+                sampleResult(runId = 2, library = Library.CONSCRYPT, tlsProvider = "Conscrypt 2.10.0 (declared)"),
+                sampleResult(runId = 3, library = Library.CONSCRYPT, tlsProvider = "Conscrypt 2.10.0 (bundled)"),
+            ),
+            sampleDevice(),
+        ) { "n" }
+        assertTrue(
+            t.headerLines.contains(
+                "Bundled TLS (OkHttp + Conscrypt rows): Conscrypt 2.10.0 (bundled), Conscrypt 2.10.0 (declared)",
+            ),
+        )
+    }
 }

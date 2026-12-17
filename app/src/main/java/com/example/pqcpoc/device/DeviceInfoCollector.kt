@@ -17,6 +17,6 @@ object DeviceInfoCollector {
         retrofitVersion = BuildConfig.RETROFIT_VERSION,
         tlsProvider = TlsProviders.platformLabel(),
         allProviders = Security.getProviders().map { "${it.name}: ${it.info}" },
-        bundledConscryptVersion = runCatching { TlsProviders.bundledConscryptVersion() }.getOrNull(),
+        bundledConscryptVersion = TlsProviders.bundledConscryptVersion(),
     )
 }

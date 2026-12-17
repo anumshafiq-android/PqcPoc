@@ -20,8 +20,8 @@ object TlsProviders {
         return factory.trustManagers.filterIsInstance<X509TrustManager>().single()
     }
 
-    /** Bundled Conscrypt version read at runtime; falls back to the version the build declares. Loads Conscrypt's native code. */
+    /** Bundled Conscrypt version read at runtime from the jar's properties (no native load); if that fails, the build-declared version, marked as declared. */
     fun bundledConscryptVersion(): String =
         runCatching { Conscrypt.version()?.let { "${it.major()}.${it.minor()}.${it.patch()}" } }.getOrNull()
-            ?: BuildConfig.CONSCRYPT_VERSION
+            ?: "${BuildConfig.CONSCRYPT_VERSION} (declared)"
 }

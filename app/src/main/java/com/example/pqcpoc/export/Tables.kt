@@ -96,9 +96,9 @@ object Tables {
                 add("Device: ${device.deviceLine}")
                 add("TLS provider: ${device.tlsProvider}")
                 add("OkHttp ${device.okHttpVersion} / Retrofit ${device.retrofitVersion}")
-                results.firstOrNull { it.library == Library.CONSCRYPT }?.let {
-                    add("Bundled TLS (${Library.CONSCRYPT.label} rows): ${it.tlsProvider ?: NA}")
-                }
+                results.filter { it.library == Library.CONSCRYPT }.mapNotNull { it.tlsProvider }.distinct()
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { add("Bundled TLS (${Library.CONSCRYPT.label} rows): ${it.joinToString(", ")}") }
                 if (results.isNotEmpty()) {
                     val hosts = results.map { it.url.toHttpUrlOrNull()?.host ?: it.url }.toSet()
                     add(if (hosts.size == 1) "Endpoint: ${displayUrl(results.first().url)}" else "Endpoint: multiple — see per-run result files")
