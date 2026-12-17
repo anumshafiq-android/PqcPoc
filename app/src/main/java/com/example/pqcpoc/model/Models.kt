@@ -45,6 +45,8 @@ data class RawOutcome(
     val tlsProvider: String? = null,
     /** Key-exchange group reported by the phone's TLS stack; only bundled Conscrypt can report it. */
     val kexLocal: String? = null,
+    /** Class of the socket the request ran on, e.g. "com.android.org.conscrypt.Java8EngineSocket"; shows which TLS stack ran. */
+    val socketClass: String? = null,
 )
 
 data class ProbeResult(
@@ -71,6 +73,7 @@ data class ProbeResult(
     val tlsProvider: String? = null,
     /** Corroboration only: status is decided from Cloudflare's kex, never from this. */
     val kexLocal: String? = null,
+    val socketClass: String? = null,
 )
 
 data class DeviceInfo(

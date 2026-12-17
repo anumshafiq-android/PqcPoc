@@ -99,4 +99,11 @@ class ResultBuilderTest {
     }
 
     @Test fun libraryConscryptHasReadableLabel() = assertEquals("OkHttp + Conscrypt", Library.CONSCRYPT.label)
+
+    @Test fun socketClassIsCopiedToTheResult() {
+        val raw = RawOutcome(200, "http/2", "kex=X25519\n", "TLSv1.3", null, Timings(1, 2, Reuse.NO), null,
+            socketClass = "com.android.org.conscrypt.Java8EngineSocket")
+        val r = ResultBuilder.build(1, 0, Library.OKHTTP, "x", ConnMode.FRESH, NetworkSnapshot(NetworkType.WIFI, "w", false), "https://h/", raw)
+        assertEquals("com.android.org.conscrypt.Java8EngineSocket", r.socketClass)
+    }
 }

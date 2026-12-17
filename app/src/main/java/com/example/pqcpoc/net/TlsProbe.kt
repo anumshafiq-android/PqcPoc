@@ -53,14 +53,14 @@ abstract class OkHttpBasedProbe(private val baseClient: OkHttpClient) : TlsProbe
             val reply = execute(client, url)
             RawOutcome(
                 reply.code, reply.protocol, reply.body, reply.tlsVersion, reply.cipherSuite, listener.timings(), null,
-                tlsProvider = tlsProviderLabel, kexLocal = listener.kexLocal(),
+                tlsProvider = tlsProviderLabel, kexLocal = listener.kexLocal(), socketClass = listener.socketClass(),
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             RawOutcome(
                 null, null, null, null, null, listener.timings(), e,
-                tlsProvider = tlsProviderLabel, kexLocal = listener.kexLocal(),
+                tlsProvider = tlsProviderLabel, kexLocal = listener.kexLocal(), socketClass = listener.socketClass(),
             )
         }
     }

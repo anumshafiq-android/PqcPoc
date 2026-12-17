@@ -22,6 +22,7 @@ class TimingEventListener(
     @Volatile private var connectStarted = false
     @Volatile private var connectionAcquired = false
     @Volatile private var kexLocal: String? = null
+    @Volatile private var socketClass: String? = null
 
     override fun callStart(call: Call) { callStart = System.nanoTime() }
     override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) { connectStarted = true }
@@ -29,12 +30,16 @@ class TimingEventListener(
     override fun secureConnectEnd(call: Call, handshake: Handshake?) { secureEnd = System.nanoTime() }
     override fun connectionAcquired(call: Call, connection: Connection) {
         connectionAcquired = true
-        kexLocal = runCatching { groupReader(connection.socket()) }.getOrNull()
+        val socket = connection.socket()
+        socketClass = socket.javaClass.name
+        kexLocal = runCatching { groupReader(socket) }.getOrNull()
     }
     override fun callEnd(call: Call) { callEnd = System.nanoTime() }
     override fun callFailed(call: Call, ioe: IOException) { callEnd = System.nanoTime() }
 
     fun kexLocal(): String? = kexLocal
+
+    fun socketClass(): String? = socketClass
 
     fun timings(): Timings {
         val end = callEnd ?: System.nanoTime()

@@ -143,4 +143,14 @@ class ProbeIntegrationTest {
         assertNotNull(raw.error)
         assertTrue(raw.error is IllegalStateException)
     }
+
+    @Test fun everyRunRecordsTheSocketClass() = runBlocking {
+        repeat(2) { server.enqueue(MockResponse().setBody(trace)) }
+        val probe = OkHttpProbe(HttpClientFactory.create())
+        val fresh = probe.run(url(), ConnMode.FRESH)
+        val warm = probe.run(url(), ConnMode.WARM)
+        assertEquals("java.net.Socket", fresh.socketClass) // plain HTTP mock: no TLS socket
+        assertEquals(Reuse.YES, warm.timings.reused)
+        assertEquals("java.net.Socket", warm.socketClass) // also read on a reused connection
+    }
 }

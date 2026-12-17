@@ -44,6 +44,7 @@ object ResultBuilder {
             },
             tlsProvider = raw.tlsProvider,
             kexLocal = raw.kexLocal,
+            socketClass = raw.socketClass,
         )
     }
 

@@ -25,6 +25,7 @@ fun sampleResult(
     url: String = "https://www.cloudflare.com/cdn-cgi/trace",
     tlsProvider: String? = null,
     kexLocal: String? = null,
+    socketClass: String? = null,
 ) = ProbeResult(
     runId = runId,
     timestampUtcMillis = 0L,
@@ -48,4 +49,5 @@ fun sampleResult(
     networkChangedDuringBatch = changed,
     tlsProvider = tlsProvider,
     kexLocal = kexLocal,
+    socketClass = socketClass,
 )
