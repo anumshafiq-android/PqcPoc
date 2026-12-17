@@ -17,7 +17,11 @@ import com.example.pqcpoc.results.ResultLog
 import com.example.pqcpoc.trace.NetworkLabeler
 import com.example.pqcpoc.trace.ResultBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,23 +66,18 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(UiState(device = DeviceInfoCollector.collect()))
     val state: StateFlow<UiState> = _state.asStateFlow()
     private var job: Job? = null
+    private var lastProbeKey: String? = null
 
     init {
         networkInfo.start()
-        viewModelScope.launch {
-            var previousKey: String? = null
-            networkInfo.snapshot.collect { snap ->
-                // Drop pooled connections opened on the previous network so a WARM run can't reuse them.
-                if (previousKey != null && previousKey != snap.key) {
-                    viewModelScope.launch(Dispatchers.IO) { baseClient.connectionPool.evictAll() }
-                }
-                previousKey = snap.key
-                _state.update { it.copy(network = snap) }
-            }
-        }
+        viewModelScope.launch { networkInfo.snapshot.collect { snap -> _state.update { it.copy(network = snap) } } }
     }
 
-    override fun onCleared() = networkInfo.stop()
+    override fun onCleared() {
+        networkInfo.stop()
+        baseClient.dispatcher.executorService.shutdown()
+        baseClient.connectionPool.evictAll()
+    }
 
     fun displayLabel(n: NetworkSnapshot): String = displayLabeler.label(n, includeName = true)
 
@@ -101,7 +100,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun currentNetwork(): NetworkSnapshot {
         val s = _state.value
-        val n = s.network
+        val n = networkInfo.snapshot.value
         return if (n.type == NetworkType.WIFI && n.name == null && s.userNetworkLabel.isNotBlank()) {
             n.copy(name = s.userNetworkLabel.trim())
         } else n
@@ -113,39 +112,49 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         val probe = probes.getValue(s.library)
         val previous = job
         job = viewModelScope.launch {
-            previous?.join() // a cancelled blocking call may still be finishing; never overlap runs
+            withContext(NonCancellable) { previous?.join() } // a cancelled blocking call may still be finishing
+            ensureActive()
+            val me = coroutineContext[Job]
             _state.update { it.copy(running = true) }
             var batchNetworkKey: String? = null
             try {
                 for (i in 1..times) {
                     _state.update { it.copy(progress = "Run $i of $times") }
                     val net = currentNetwork()
-                    val changed = batchNetworkKey != null && batchNetworkKey != net.key
-                    if (batchNetworkKey == null) batchNetworkKey = net.key
+                    val startedAt = System.currentTimeMillis()
+                    // WARM must never reuse a connection that was opened on another network.
+                    if (net.key != lastProbeKey) {
+                        withContext(Dispatchers.IO) { baseClient.connectionPool.evictAll() }
+                        lastProbeKey = net.key
+                    }
                     val raw = probe.run(s.url.trim(), s.mode)
+                    val after = currentNetwork()
+                    val changed = (batchNetworkKey != null && batchNetworkKey != net.key) || after.key != net.key
+                    if (batchNetworkKey == null) batchNetworkKey = net.key
                     val result = ResultBuilder.build(
-                        log.nextRunId(), System.currentTimeMillis(), probe.library, probe.libraryVersion, s.mode, net, raw,
+                        log.nextRunId(), startedAt, probe.library, probe.libraryVersion, s.mode, net, raw,
                     ).copy(networkChangedDuringBatch = changed)
                     log.add(result)
                     _state.update { it.copy(latest = result, history = log.all()) }
                 }
             } finally {
-                _state.update { it.copy(running = false, progress = null) }
+                if (job === me) _state.update { it.copy(running = false, progress = null) }
             }
         }
     }
 
     // ---- Exports ----
 
-    private fun exportLabel(n: NetworkSnapshot) = exportLabeler.label(n, _state.value.includeWifiNameInExports)
+    private fun exportLabel(n: NetworkSnapshot, includeName: Boolean) = exportLabeler.label(n, includeName)
     private fun stamp(): String = STAMP.format(Instant.now())
 
     fun saveResultImage(share: Boolean = false) = export {
         val s = _state.value
         val r = s.latest ?: return@export "Run a test first"
-        val table = Tables.result(r, s.device, exportLabel(r.network))
+        val table = Tables.result(r, s.device, exportLabel(r.network, s.includeWifiNameInExports))
         val base = "pqc_result_${r.library.label}_API${s.device.sdkInt}_${r.mode.name}_${stamp()}"
-        val png = exporter.savePng(TableImageRenderer.render(table), "$base.png")
+        val bmp = TableImageRenderer.render(table)
+        val png = try { exporter.savePng(bmp, "$base.png") } finally { bmp.recycle() }
         exporter.saveText(table.toText(), "$base.txt", "text/plain")
         if (share) exporter.share(png, "image/png")
         "Saved $base.png to Pictures/PQC-POC"
@@ -154,16 +163,17 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     fun copyResultText() {
         val s = _state.value
         val r = s.latest ?: return
-        exporter.copy("PQC result", Tables.result(r, s.device, exportLabel(r.network)).toText())
+        exporter.copy("PQC result", Tables.result(r, s.device, exportLabel(r.network, s.includeWifiNameInExports)).toText())
         _state.update { it.copy(message = "Result copied to clipboard") }
     }
 
     fun saveHistoryImage() = export {
         val s = _state.value
         if (s.history.isEmpty()) return@export "No runs yet"
-        val table = Tables.history(s.history, s.device) { exportLabel(it) }
+        val table = Tables.history(s.history, s.device) { exportLabel(it, s.includeWifiNameInExports) }
         val base = "pqc_history_API${s.device.sdkInt}_${stamp()}"
-        exporter.savePng(TableImageRenderer.render(table), "$base.png")
+        val bmp = TableImageRenderer.render(table)
+        try { exporter.savePng(bmp, "$base.png") } finally { bmp.recycle() }
         exporter.saveText(table.toCsv(), "$base.csv", "text/csv")
         "Saved $base.png to Pictures/PQC-POC and $base.csv to Download/PQC-POC"
     }
@@ -171,7 +181,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     fun exportCsv() = export {
         val s = _state.value
         if (s.history.isEmpty()) return@export "No runs yet"
-        val table = Tables.history(s.history, s.device) { exportLabel(it) }
+        val table = Tables.history(s.history, s.device) { exportLabel(it, s.includeWifiNameInExports) }
         val base = "pqc_history_API${s.device.sdkInt}_${stamp()}"
         val uri = exporter.saveText(table.toCsv(), "$base.csv", "text/csv")
         exporter.share(uri, "text/csv")
@@ -180,7 +190,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun export(block: () -> String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val msg = try { block() } catch (e: Exception) { "Export failed: ${e.message}" }
+            val msg = try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { "Export failed: ${e.message}" }
             _state.update { it.copy(message = msg) }
         }
     }

@@ -17,7 +17,7 @@ enum class NetworkType { WIFI, MOBILE, OTHER, NONE }
 
 /** name = Wi-Fi SSID, carrier name, or user-typed label; null when unknown. */
 data class NetworkSnapshot(val type: NetworkType, val name: String?, val vpnOrProxy: Boolean) {
-    val key: String get() = "$type:${name ?: "?"}"
+    val key: String get() = "$type:${name ?: "?"}${if (vpnOrProxy) "+VPN" else ""}"
 }
 
 data class Timings(val handshakeMs: Long?, val totalMs: Long, val reused: Reuse)
