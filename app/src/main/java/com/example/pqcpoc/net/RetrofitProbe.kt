@@ -17,10 +17,12 @@ interface TraceApi {
     @Streaming @GET suspend fun trace(@Url url: String): Response<ResponseBody>
 }
 
-/** Retrofit has no TLS of its own: it runs on the same OkHttp client and platform provider. */
+/** Retrofit has no TLS of its own: it runs on the same OkHttp client, pinned to the phone's own provider. */
 class RetrofitProbe(baseClient: OkHttpClient) : OkHttpBasedProbe(baseClient) {
     override val library = Library.RETROFIT
     override val libraryVersion = "${BuildConfig.RETROFIT_VERSION} (OkHttp ${OkHttp.VERSION})"
+
+    override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = PlatformTlsPin.shared.apply(builder)
 
     override suspend fun execute(client: OkHttpClient, url: String): HttpReply {
         val baseUrl = url.toHttpUrl().resolve("/")!!

@@ -3,15 +3,21 @@ package com.example.pqcpoc.net
 import com.example.pqcpoc.BuildConfig
 import org.conscrypt.Conscrypt
 import java.security.KeyStore
+import java.security.Security
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
 /** One place that names TLS providers and builds the trust manager every probe shares. */
 object TlsProviders {
-    /** The platform's default TLS provider, e.g. "AndroidOpenSSL - Android's OpenSSL-backed security provider". */
+    /**
+     * The phone's own TLS provider, e.g. "AndroidOpenSSL - Android's OpenSSL-backed security provider". Looked up by
+     * name so it stays correct after Play services installs its provider app-wide; falls back to the default
+     * provider where AndroidOpenSSL does not exist (JVM tests).
+     */
     fun platformLabel(): String =
-        runCatching { SSLContext.getInstance("TLS").provider.let { "${it.name} - ${it.info}" } }.getOrDefault("Unavailable")
+        (Security.getProvider(PlatformTlsPin.ANDROID_OPENSSL)?.let { "${it.name} - ${it.info}" })
+            ?: runCatching { SSLContext.getInstance("TLS").provider.let { "${it.name} - ${it.info}" } }.getOrDefault("Unavailable")
 
     /** The platform's default trust manager: the same system CA store the OkHttp and Retrofit runs trust. */
     fun platformDefaultTrustManager(): X509TrustManager {
