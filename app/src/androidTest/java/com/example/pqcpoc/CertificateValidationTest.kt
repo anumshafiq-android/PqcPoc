@@ -1,7 +1,10 @@
 package com.example.pqcpoc
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.pqcpoc.model.*
+import com.example.pqcpoc.net.PlayServicesProbe
+import com.example.pqcpoc.net.PlayServicesTls
 import com.example.pqcpoc.net.ConscryptProbe
 import com.example.pqcpoc.net.HttpClientFactory
 import com.example.pqcpoc.net.OkHttpProbe
@@ -18,6 +21,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CertificateValidationTest {
     private val net = NetworkSnapshot(NetworkType.OTHER, null, false)
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun playServices(requestPqc: Boolean) =
+        PlayServicesProbe(HttpClientFactory.create(), requestPqc, null) { PlayServicesTls.provider(context) }
 
     private fun assertRejected(raw: RawOutcome) {
         val r = ResultBuilder.build(1, 0, Library.OKHTTP, "test", ConnMode.FRESH, net, "https://example.invalid/", raw)
@@ -39,5 +45,21 @@ class CertificateValidationTest {
 
     @Test fun conscryptRejectsWrongHostCertificate() = runBlocking {
         assertRejected(ConscryptProbe(HttpClientFactory.create()).run("https://wrong.host.badssl.com/", ConnMode.FRESH))
+    }
+
+    @Test fun playServicesRejectsExpiredCertificate() = runBlocking {
+        assertRejected(playServices(requestPqc = false).run("https://expired.badssl.com/", ConnMode.FRESH))
+    }
+
+    @Test fun playServicesRejectsWrongHostCertificate() = runBlocking {
+        assertRejected(playServices(requestPqc = false).run("https://wrong.host.badssl.com/", ConnMode.FRESH))
+    }
+
+    @Test fun playServicesPqcRejectsExpiredCertificate() = runBlocking {
+        assertRejected(playServices(requestPqc = true).run("https://expired.badssl.com/", ConnMode.FRESH))
+    }
+
+    @Test fun playServicesPqcRejectsWrongHostCertificate() = runBlocking {
+        assertRejected(playServices(requestPqc = true).run("https://wrong.host.badssl.com/", ConnMode.FRESH))
     }
 }
