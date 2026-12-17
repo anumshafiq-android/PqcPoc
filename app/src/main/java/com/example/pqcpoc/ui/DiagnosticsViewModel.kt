@@ -22,9 +22,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -43,7 +45,6 @@ data class UiState(
     val history: List<ProbeResult> = emptyList(),
     val userNetworkLabel: String = "",
     val includeWifiNameInExports: Boolean = true,
-    val message: String? = null,
 )
 
 class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
@@ -65,6 +66,8 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     )
     private val _state = MutableStateFlow(UiState(device = DeviceInfoCollector.collect()))
     val state: StateFlow<UiState> = _state.asStateFlow()
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
     private var job: Job? = null
     private var lastProbeKey: String? = null
 
@@ -86,7 +89,6 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     fun setMode(v: ConnMode) = _state.update { it.copy(mode = v) }
     fun setUserNetworkLabel(v: String) = _state.update { it.copy(userNetworkLabel = v) }
     fun setIncludeWifiName(v: Boolean) = _state.update { it.copy(includeWifiNameInExports = v) }
-    fun dismissMessage() = _state.update { it.copy(message = null) }
     fun refreshNetwork() = networkInfo.restart()
 
     fun runOnce() = run(1)
@@ -112,15 +114,16 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         val probe = probes.getValue(s.library)
         val previous = job
         job = viewModelScope.launch {
-            withContext(NonCancellable) { previous?.join() } // a cancelled blocking call may still be finishing
-            ensureActive()
             val me = coroutineContext[Job]
-            _state.update { it.copy(running = true) }
             var batchNetworkKey: String? = null
             try {
+                withContext(NonCancellable) { previous?.join() } // a cancelled blocking call may still be finishing
+                ensureActive()
+                _state.update { it.copy(running = true) }
                 for (i in 1..times) {
                     _state.update { it.copy(progress = "Run $i of $times") }
                     val net = currentNetwork()
+                    val rawKeyBefore = networkInfo.snapshot.value.key
                     val startedAt = System.currentTimeMillis()
                     // WARM must never reuse a connection that was opened on another network.
                     if (net.key != lastProbeKey) {
@@ -128,8 +131,8 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
                         lastProbeKey = net.key
                     }
                     val raw = probe.run(s.url.trim(), s.mode)
-                    val after = currentNetwork()
-                    val changed = (batchNetworkKey != null && batchNetworkKey != net.key) || after.key != net.key
+                    val changed = (batchNetworkKey != null && batchNetworkKey != net.key) ||
+                        networkInfo.snapshot.value.key != rawKeyBefore
                     if (batchNetworkKey == null) batchNetworkKey = net.key
                     val result = ResultBuilder.build(
                         log.nextRunId(), startedAt, probe.library, probe.libraryVersion, s.mode, net, raw,
@@ -164,7 +167,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val r = s.latest ?: return
         exporter.copy("PQC result", Tables.result(r, s.device, exportLabel(r.network, s.includeWifiNameInExports)).toText())
-        _state.update { it.copy(message = "Result copied to clipboard") }
+        _messages.trySend("Result copied to clipboard")
     }
 
     fun saveHistoryImage() = export {
@@ -191,7 +194,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     private fun export(block: () -> String) {
         viewModelScope.launch(Dispatchers.IO) {
             val msg = try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { "Export failed: ${e.message}" }
-            _state.update { it.copy(message = msg) }
+            _messages.trySend(msg)
         }
     }
 }

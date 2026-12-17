@@ -54,8 +54,8 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
-    LaunchedEffect(s.message) {
-        s.message?.let { snackbar.showSnackbar(it); vm.dismissMessage() }
+    LaunchedEffect(Unit) {
+        vm.messages.collect { snackbar.showSnackbar(it) }
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
