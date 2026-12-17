@@ -16,7 +16,7 @@ class EvidenceExporter(private val context: Context) {
 
     fun savePng(bitmap: Bitmap, fileName: String): Uri =
         insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, fileName, "image/png", Environment.DIRECTORY_PICTURES) { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG encode failed" }
         }
 
     fun saveText(text: String, fileName: String, mime: String): Uri =
@@ -47,10 +47,15 @@ class EvidenceExporter(private val context: Context) {
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values) ?: error("MediaStore insert failed for $fileName")
-        resolver.openOutputStream(uri)?.use(write) ?: error("Cannot open $fileName for writing")
-        values.clear()
-        values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
+        try {
+            resolver.openOutputStream(uri)?.use(write) ?: error("Cannot open $fileName for writing")
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (t: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw t
+        }
         return uri
     }
 }
