@@ -76,9 +76,9 @@ A `TlsProbe` (not `OkHttpBasedProbe`; it has no OkHttp events). Constructor `(re
   - FRESH: shut down the previous engine, create a new one; WARM: reuse the current engine.
   - One GET via `UrlRequest` with a callback that reads the body (capped at `MAX_BODY_BYTES`), no redirects
     (`followRedirect` not called; a 3xx is reported as-is), 30 s overall timeout.
-  - A `RequestFinishedInfo.Listener` provides metrics: handshake = `sslEnd - sslStart`, total =
-    `requestEnd - requestStart`, reuse from `socketReused`; protocol from `UrlResponseInfo.negotiatedProtocol`.
-  - `tlsProvider` = `"Cronet <engine version> (<provider name>)"`; `socketClass` = the provider name
+  - A `RequestFinishedInfo.Listener` provides metrics: handshake = `sslEnd - sslStart`, total is
+    wall-clock from request start to completion, engine start-up excluded (not `requestEnd - requestStart`), reuse from `socketReused`; protocol from `UrlResponseInfo.negotiatedProtocol`.
+  - `tlsProvider` = `"Cronet <engine version> (<provider name>)"`; `socketClass` = the provider name on success (null on a failed run)
     (Cronet has no Java socket); TLS version and cipher suite are not available locally (null).
   - Install, engine or request failures become a failed run with the reason, never a crash.
   - No PQC option: Cronet has no key-exchange group setting; Chromium's defaults decide.
@@ -107,8 +107,8 @@ Unchanged: status comes only from Cloudflare trace `kex`.
 Unit tests (JVM):
 - `UrlConnectionProbe` against an HTTPS `MockWebServer` (okhttp-tls held certificate, trust injected through
   a test-only constructor parameter): HTTP 200 and body; FRESH creates a socket (`Reuse.NO`); a WARM run after
-  a WARM run reuses (`Reuse.YES`); PQC option sets the property during the request and restores it; a dropped
-  connection is a failed run, not a crash.
+  a WARM run reuses (`Reuse.YES`); PQC option sets the property during the request and restores it; a failed
+  handshake is a failed run, not a crash, and does not wait for the handshake listener.
 - `OkHttpProbe`/`RetrofitProbe` with `requestPqc = true`: library value, property set during the request and
   restored, and the PQC and default probes do not share a pooled connection.
 - `ErrorDescriber` for `CronetUnavailable`; table header line for Cronet rows.

@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLContext
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.X509TrustManager
 
 /**
  * Android's built-in HttpsURLConnection with the platform's default trust manager and the default hostname verifier.
@@ -29,13 +30,17 @@ import javax.net.ssl.SSLSocketFactory
  */
 class UrlConnectionProbe(
     private val requestPqc: Boolean,
-    baseFactory: () -> SSLSocketFactory = ::pinnedPlatformFactory,
+    // resolved at construction, before Play services' provider can be installed ahead of the platform's
+    private val trust: X509TrustManager = TlsProviders.platformDefaultTrustManager(),
+    baseFactory: () -> SSLSocketFactory = { pinnedPlatformFactory(trust) },
 ) : TlsProbe {
     override val library = if (requestPqc) Library.URLCONNECTION_PQC else Library.URLCONNECTION
     override val libraryVersion = "built-in"
 
     private val base: SSLSocketFactory by lazy(baseFactory)
     private val warmFactories = ConcurrentHashMap<String, RecordingSocketFactory>()
+
+    override fun onNetworkChanged() = warmFactories.clear()
 
     override suspend fun run(url: String, mode: ConnMode): RawOutcome = withContext(Dispatchers.IO) {
         val start = System.nanoTime()
@@ -101,10 +106,10 @@ class UrlConnectionProbe(
     }
 
     private companion object {
-        fun pinnedPlatformFactory(): SSLSocketFactory =
+        fun pinnedPlatformFactory(trust: X509TrustManager): SSLSocketFactory =
             Security.getProvider(PlatformTlsPin.ANDROID_OPENSSL)?.let { p ->
                 SSLContext.getInstance("TLS", p)
-                    .apply { init(null, arrayOf(TlsProviders.platformDefaultTrustManager()), null) }.socketFactory
+                    .apply { init(null, arrayOf(trust), null) }.socketFactory
             } ?: HttpsURLConnection.getDefaultSSLSocketFactory()
     }
 

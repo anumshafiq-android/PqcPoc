@@ -150,6 +150,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
                     // WARM must never reuse a connection that was opened on another network.
                     if (net.key != lastProbeKey) {
                         withContext(Dispatchers.IO) { baseClient.connectionPool.evictAll() }
+                        probes.values.forEach { it.onNetworkChanged() }
                         lastProbeKey = net.key
                     }
                     val url = s.url.trim()
@@ -173,7 +174,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun exportLabel(n: NetworkSnapshot, includeName: Boolean) = exportLabeler.label(n, includeName)
     /** "OkHttp + Conscrypt" -> "OkHttp-Conscrypt" so filenames carry no spaces or '+'. */
-    private fun fileTag(library: Library) = library.label.replace(Regex("[^A-Za-z0-9]+"), "-")
+    private fun fileTag(library: Library) = library.label.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
 
     private fun stamp(): String = STAMP.format(Instant.now())
 

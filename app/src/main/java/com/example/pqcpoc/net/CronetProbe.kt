@@ -38,7 +38,7 @@ internal fun cronetTimings(metrics: RequestFinishedInfo.Metrics?, totalMs: Long)
     return Timings(if (s != null && e != null) e.time - s.time else null, totalMs, reused)
 }
 
-internal class CronetReply(val code: Int, val protocol: String?, val body: String, val metrics: RequestFinishedInfo.Metrics?)
+internal class CronetReply(val code: Int, val protocol: String?, val body: String, val metrics: RequestFinishedInfo.Metrics?, val doneAtNanos: Long)
 
 /** One GET on [engine], blocking until it finishes or [timeoutMs] passes. A 3xx is reported as-is, not followed. */
 internal fun cronetGet(engine: CronetEngine, url: String, executor: Executor, timeoutMs: Long): CronetReply {
@@ -85,10 +85,11 @@ internal fun cronetGet(engine: CronetEngine, url: String, executor: Executor, ti
         done.await(5, TimeUnit.SECONDS)
         throw InterruptedIOException("timeout")
     }
+    val doneAt = System.nanoTime() // the metrics wait below is not part of the request time
     finished.await(2, TimeUnit.SECONDS) // metrics arrive just after the callback
     failure.get()?.let { throw it }
     val i = info.get() ?: throw IOException("Cronet returned no response")
-    return CronetReply(i.httpStatusCode, i.negotiatedProtocol?.takeIf { it.isNotEmpty() }, body.toString(Charsets.UTF_8.name()), metrics.get())
+    return CronetReply(i.httpStatusCode, i.negotiatedProtocol?.takeIf { it.isNotEmpty() }, body.toString(Charsets.UTF_8.name()), metrics.get(), doneAt)
 }
 
 /**
@@ -114,7 +115,7 @@ class CronetProbe(private val context: Context, private val source: CronetSource
             val e = engineFor(mode)
             start = System.nanoTime() // engine start-up is not part of the request time
             val reply = cronetGet(e, url, executor, TIMEOUT_MS)
-            val totalMs = (System.nanoTime() - start) / 1_000_000
+            val totalMs = (reply.doneAtNanos - start) / 1_000_000
             RawOutcome(
                 reply.code, reply.protocol, reply.body, null, null, cronetTimings(reply.metrics, totalMs), null,
                 tlsProvider = engineLabel, socketClass = source.providerName,
@@ -124,7 +125,7 @@ class CronetProbe(private val context: Context, private val source: CronetSource
         } catch (e: Throwable) {
             RawOutcome(
                 null, null, null, null, null, Timings(null, (System.nanoTime() - start) / 1_000_000, Reuse.UNKNOWN), e,
-                tlsProvider = engineLabel ?: "${source.providerName} (unavailable)", socketClass = source.providerName,
+                tlsProvider = engineLabel ?: "${source.providerName} (unavailable)", socketClass = null,
             )
         }
     }
@@ -136,6 +137,8 @@ class CronetProbe(private val context: Context, private val source: CronetSource
             engineLabel = "Cronet ${it.versionString} (${source.providerName})"
         }
     }
+
+    override fun onNetworkChanged() = shutdownEngine()
 
     private fun shutdownEngine() = synchronized(lock) {
         runCatching { engine?.shutdown() }

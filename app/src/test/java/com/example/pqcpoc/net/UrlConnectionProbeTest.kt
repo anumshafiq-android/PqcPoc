@@ -64,6 +64,14 @@ class UrlConnectionProbeTest {
         assertNotNull(second.socketClass)
     }
 
+    @Test fun networkChangeDropsTheWarmConnection() = runBlocking {
+        val p = probe()
+        assertEquals(Reuse.NO, p.run(https.url(), ConnMode.WARM).timings.reused)
+        assertEquals(Reuse.YES, p.run(https.url(), ConnMode.WARM).timings.reused)
+        p.onNetworkChanged()
+        assertEquals(Reuse.NO, p.run(https.url(), ConnMode.WARM).timings.reused)
+    }
+
     @Test fun pqcOptionSetsThePropertyDuringTheRequestAndRestoresIt() = runBlocking {
         System.setProperty(NAMED_GROUPS_PROPERTY, "P-256")
         val p = probe(requestPqc = true)
@@ -106,6 +114,10 @@ class UrlConnectionProbeTest {
         val raw = p.run("https://localhost:$closedPort/", ConnMode.WARM)
         // on the JVM an unconnected SSL socket is created before connecting, so only the error is asserted here
         assertNotNull(raw.error)
-        assertNull(p.run("not a url", ConnMode.WARM).socketClass)
+        // a WARM factory exists for this host:port now; a plain-http URL fails without opening a socket
+        val plain = p.run(https.url().replaceFirst("https://", "http://"), ConnMode.WARM)
+        assertNotNull(plain.error)
+        assertNull(plain.socketClass)
+        assertEquals(Reuse.UNKNOWN, plain.timings.reused)
     }
 }

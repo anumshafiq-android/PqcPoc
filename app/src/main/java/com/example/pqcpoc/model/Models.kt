@@ -4,14 +4,14 @@ enum class ConnMode { FRESH, WARM }
 
 enum class Library(val label: String) {
     OKHTTP("OkHttp"),
-    RETROFIT("Retrofit"),
-    CONSCRYPT("OkHttp + Conscrypt"),
-    PLAY_SERVICES("OkHttp + Play services TLS"),
-    PLAY_SERVICES_PQC("OkHttp + Play services TLS, PQC requested"),
     OKHTTP_PQC("OkHttp, PQC requested"),
+    RETROFIT("Retrofit"),
     RETROFIT_PQC("Retrofit, PQC requested"),
     URLCONNECTION("HttpsURLConnection"),
     URLCONNECTION_PQC("HttpsURLConnection, PQC requested"),
+    CONSCRYPT("OkHttp + Conscrypt"),
+    PLAY_SERVICES("OkHttp + Play services TLS"),
+    PLAY_SERVICES_PQC("OkHttp + Play services TLS, PQC requested"),
     CRONET_PLAY("Cronet (Play services)"),
     CRONET_EMBEDDED("Cronet (embedded)"),
 }

@@ -21,6 +21,9 @@ interface TlsProbe {
     val library: Library
     val libraryVersion: String
     suspend fun run(url: String, mode: ConnMode): RawOutcome
+
+    /** The network changed: drop any connection kept for WARM runs. */
+    fun onNetworkChanged() {}
 }
 
 data class HttpReply(
