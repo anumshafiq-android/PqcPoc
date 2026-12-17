@@ -32,7 +32,19 @@ object ResultBuilder {
             status = KexClassifier.classify(kex, raw.error),
             errorClass = raw.error?.javaClass?.simpleName,
             errorMessage = raw.error?.let { ErrorDescriber.describe(it) },
-            rawTraceRedacted = Redactor.redactTrace(raw.body),
+            rawTraceRedacted = when {
+                raw.body == null -> null
+                isTraceLike(raw.body) -> Redactor.redactTrace(raw.body)
+                else -> "[non-trace response hidden, ${raw.body.length} chars]"
+            },
         )
+    }
+
+    private val TRACE_LINE = Regex("^[A-Za-z0-9_-]+\\s*=.*$")
+
+    /** True only when every non-blank line is a key=value trace line; HTML/free text is never stored. */
+    private fun isTraceLike(body: String?): Boolean {
+        if (body.isNullOrBlank()) return false
+        return body.lines().map { it.trim() }.filter { it.isNotEmpty() }.all { TRACE_LINE.matches(it) }
     }
 }

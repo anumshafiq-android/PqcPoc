@@ -51,4 +51,14 @@ class ResultBuilderTest {
         assertNull(r.kex)
         assertEquals("h2", r.httpProtocol) // falls back to OkHttp's protocol when trace has no http=
     }
+
+    @Test fun nonTraceBodyIsHiddenNotStored() {
+        val html = "<html><head><meta charset=\"utf-8\"></head>\n<body>Your IP: 203.0.113.9</body></html>"
+        val r = ResultBuilder.build(1, 0L, Library.OKHTTP, "4.12.0", ConnMode.FRESH, net,
+            raw(html).copy(httpCode = 403))
+        assertEquals(Status.UNVERIFIED, r.status)
+        assertEquals(403, r.httpCode)
+        assertFalse(r.rawTraceRedacted!!.contains("203.0.113.9"))
+        assertTrue(r.rawTraceRedacted!!.startsWith("[non-trace response hidden"))
+    }
 }
