@@ -18,13 +18,20 @@ interface TraceApi {
 }
 
 /** Retrofit has no TLS of its own: it runs on the same OkHttp client, pinned to the phone's own provider. */
-class RetrofitProbe(baseClient: OkHttpClient) : OkHttpBasedProbe(baseClient) {
-    override val library = Library.RETROFIT
+class RetrofitProbe(
+    baseClient: OkHttpClient,
+    private val requestPqc: Boolean = false,
+    private val pin: PlatformTlsPin = if (requestPqc) PlatformTlsPin.sharedPqc else PlatformTlsPin.shared,
+) : OkHttpBasedProbe(baseClient) {
+    override val library = if (requestPqc) Library.RETROFIT_PQC else Library.RETROFIT
     override val libraryVersion = "${BuildConfig.RETROFIT_VERSION} (OkHttp ${OkHttp.VERSION})"
 
-    override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = PlatformTlsPin.shared.applyTo(builder)
+    override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = pin.applyTo(builder)
 
-    override suspend fun execute(client: OkHttpClient, url: String): HttpReply {
+    override suspend fun execute(client: OkHttpClient, url: String): HttpReply =
+        if (requestPqc) withNamedGroups(PQC_NAMED_GROUPS) { get(client, url) } else get(client, url)
+
+    private suspend fun get(client: OkHttpClient, url: String): HttpReply {
         val baseUrl = url.toHttpUrl().resolve("/")!!
         val api = Retrofit.Builder()
             .baseUrl(baseUrl)

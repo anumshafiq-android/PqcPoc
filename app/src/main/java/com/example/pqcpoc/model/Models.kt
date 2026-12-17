@@ -8,6 +8,8 @@ enum class Library(val label: String) {
     CONSCRYPT("OkHttp + Conscrypt"),
     PLAY_SERVICES("OkHttp + Play services TLS"),
     PLAY_SERVICES_PQC("OkHttp + Play services TLS, PQC requested"),
+    OKHTTP_PQC("OkHttp, PQC requested"),
+    RETROFIT_PQC("Retrofit, PQC requested"),
 }
 
 enum class Status(val label: String) {
