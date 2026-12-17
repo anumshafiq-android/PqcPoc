@@ -1,0 +1,32 @@
+# PQC Handshake History
+# Device: Google Pixel 4 / Android 13 (API 33)
+# TLS provider: AndroidOpenSSL - Android's OpenSSL-backed security provider
+# OkHttp 4.12.0 / Retrofit 3.0.0
+# Bundled TLS (OkHttp + Conscrypt rows): Conscrypt 2.10.0 (bundled)
+# Endpoint: https://www.cloudflare.com/cdn-cgi/trace
+#,Time (UTC),Library,Mode,TLS,kex,Status,Handshake ms,Total ms,Reused,Network
+1,14:19:01,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,76,325,No,Wi-Fi (name unavailable)
+2,14:19:06,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,233,427,No,Wi-Fi (name unavailable)
+3,14:19:06,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,44,224,No,Wi-Fi (name unavailable)
+4,14:19:06,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,140,253,No,Wi-Fi (name unavailable)
+5,14:19:06,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,58,186,No,Wi-Fi (name unavailable)
+6,14:19:07,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,68,153,No,Wi-Fi (name unavailable)
+7,14:19:07,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,12,85,No,Wi-Fi (name unavailable)
+8,14:19:07,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,63,105,No,Wi-Fi (name unavailable)
+9,14:19:07,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,17,57,No,Wi-Fi (name unavailable)
+10,14:19:07,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,50,77,No,Wi-Fi (name unavailable)
+11,14:19:07,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,43,67,No,Wi-Fi (name unavailable)
+12,14:19:14,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,100,Yes,Wi-Fi (name unavailable)
+13,14:19:17,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,128,Yes,Wi-Fi (name unavailable)
+14,14:19:17,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,32,Yes,Wi-Fi (name unavailable)
+15,14:19:17,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,43,Yes,Wi-Fi (name unavailable)
+16,14:19:17,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,45,Yes,Wi-Fi (name unavailable)
+17,14:19:17,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,570,Yes,Wi-Fi (name unavailable)
+18,14:19:18,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,56,Yes,Wi-Fi (name unavailable)
+19,14:19:18,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,70,Yes,Wi-Fi (name unavailable)
+20,14:19:18,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,147,Yes,Wi-Fi (name unavailable)
+21,14:19:18,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,195,Yes,Wi-Fi (name unavailable)
+22,14:19:18,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,285,Yes,Wi-Fi (name unavailable)
+# Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):
+# OkHttp + Conscrypt FRESH | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=178.1 ms | median=153.0 ms | kex=X25519MLKEM768
+# OkHttp + Conscrypt WARM | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=151.9 ms | median=100.0 ms | kex=X25519MLKEM768

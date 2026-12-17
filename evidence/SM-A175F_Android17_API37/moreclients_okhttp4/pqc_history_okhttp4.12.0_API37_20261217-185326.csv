@@ -1,0 +1,40 @@
+# PQC Handshake History
+# Device: samsung SM-A175F / Android 17 (API 37)
+# TLS provider: AndroidOpenSSL - Android's OpenSSL-backed security provider
+# OkHttp 4.12.0 / Retrofit 3.0.0
+# Play services TLS (both Play services options): GmsCore_OpenSSL 1.0 (Play services 26.48.32 (260400-1038320082))
+# Cronet (Play services): Cronet Cronet/159.0.8154.33@ab2e5d8a (Google-Play-Services-Cronet-Provider)
+# Cronet (embedded): Cronet Cronet/155.0.8059.16@eb81d1e9 (App-Packaged-Cronet-Provider)
+# TLS sockets: Cronet (embedded) = App-Packaged-Cronet-Provider; OkHttp + Play services TLS, PQC requested = com.android.org.conscrypt.Java8EngineSocket; Cronet (Play services) = Google-Play-Services-Cronet-Provider; HttpsURLConnection, PQC requested = com.android.org.conscrypt.Java8EngineSocket; Retrofit, PQC requested = com.android.org.conscrypt.Java8EngineSocket; OkHttp, PQC requested = com.android.org.conscrypt.Java8EngineSocket; HttpsURLConnection = com.android.org.conscrypt.Java8EngineSocket
+# Endpoint: https://www.cloudflare.com/cdn-cgi/trace
+#,Time (UTC),Library,Mode,TLS,kex,Status,Handshake ms,Total ms,Reused,Network
+1,18:52:29,Cronet (embedded),FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,229,469,No,Wi-Fi (name unavailable)
+2,18:52:34,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,227,501,No,Wi-Fi (name unavailable)
+3,18:52:38,Cronet (Play services),FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,230,463,No,Wi-Fi (name unavailable)
+4,18:52:40,Cronet (embedded),WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,26,Yes,Wi-Fi (name unavailable)
+5,18:52:43,Cronet (Play services),WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,18,Yes,Wi-Fi (name unavailable)
+6,18:52:44,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,265,Yes,Wi-Fi (name unavailable)
+7,18:52:48,"HttpsURLConnection, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,184,675,No,Wi-Fi (name unavailable)
+8,18:52:50,"HttpsURLConnection, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,215,Yes,Wi-Fi (name unavailable)
+9,18:52:52,"Retrofit, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,220,480,No,Wi-Fi (name unavailable)
+10,18:52:54,"Retrofit, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,19,474,No,Wi-Fi (name unavailable)
+11,18:52:56,"OkHttp, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,33,505,No,Wi-Fi (name unavailable)
+12,18:52:58,"OkHttp, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,229,Yes,Wi-Fi (name unavailable)
+13,18:53:03,"HttpsURLConnection, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,16,Yes,Wi-Fi (name unavailable)
+14,18:53:06,HttpsURLConnection,WARM,TLSv1.3,X25519,Classical fallback,19,498,No,Wi-Fi (name unavailable)
+15,18:53:07,HttpsURLConnection,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,220,Yes,Wi-Fi (name unavailable)
+16,18:53:10,HttpsURLConnection,FRESH,TLSv1.3,X25519,Classical fallback,253,588,No,Wi-Fi (name unavailable)
+# Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):
+# Cronet (embedded) FRESH | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=469.0 ms | median=469.0 ms | kex=X25519MLKEM768
+# OkHttp + Play services TLS, PQC requested FRESH | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=501.0 ms | median=501.0 ms | kex=X25519MLKEM768
+# Cronet (Play services) FRESH | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=463.0 ms | median=463.0 ms | kex=X25519MLKEM768
+# Cronet (embedded) WARM | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=26.0 ms | median=26.0 ms | kex=X25519MLKEM768
+# Cronet (Play services) WARM | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=18.0 ms | median=18.0 ms | kex=X25519MLKEM768
+# OkHttp + Play services TLS, PQC requested WARM | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=265.0 ms | median=265.0 ms | kex=X25519MLKEM768
+# HttpsURLConnection, PQC requested WARM | Wi-Fi (name unavailable) | n=3 ok=3/3 | avg=302.0 ms | median=215.0 ms | kex=X25519MLKEM768
+# Retrofit, PQC requested WARM | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=480.0 ms | median=480.0 ms | kex=X25519MLKEM768
+# Retrofit, PQC requested FRESH | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=474.0 ms | median=474.0 ms | kex=X25519MLKEM768
+# OkHttp, PQC requested FRESH | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=505.0 ms | median=505.0 ms | kex=X25519MLKEM768
+# OkHttp, PQC requested WARM | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=229.0 ms | median=229.0 ms | kex=X25519MLKEM768
+# HttpsURLConnection WARM | Wi-Fi (name unavailable) | n=2 ok=2/2 | avg=359.0 ms | median=359.0 ms | kex=X25519
+# HttpsURLConnection FRESH | Wi-Fi (name unavailable) | n=1 ok=1/1 | avg=588.0 ms | median=588.0 ms | kex=X25519

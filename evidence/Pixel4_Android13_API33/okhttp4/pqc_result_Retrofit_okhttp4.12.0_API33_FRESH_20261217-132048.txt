@@ -1,0 +1,36 @@
+PQC Handshake Evidence - Retrofit FRESH
+
+Field                     | Value
+--------------------------+--------------------------------------------------------------------------
+Timestamp / Run           | 2026-12-17 13:20:32 UTC / Run #22
+Device / OS               | Google Pixel 4 / Android 13 (API 33)
+Networking / Endpoint     | Retrofit 3.0.0 (OkHttp 4.12.0) / https://www.cloudflare.com/cdn-cgi/trace
+TLS provider              | AndroidOpenSSL - Android's OpenSSL-backed security provider
+Connection mode           | FRESH
+Network / Wi-Fi name      | Wi-Fi (name unavailable)
+Connection status / HTTP  | Connected / HTTP 200 http/2
+TLS version               | TLSv1.3 (local: TLSv1.3)
+Key exchange group        | X25519
+Cipher suite              | TLS_AES_128_GCM_SHA256
+Certificate validation    | Passed (default, not modified)
+Handshake / total request | 14 ms / 61 ms
+Session reused            | No
+Verification source       | Trace response from www.cloudflare.com: tls, kex
+Status                    | Classical fallback
+Raw trace (redacted)      | fl=651f4
+                          | h=www.cloudflare.com
+                          | ip=[REDACTED]
+                          | ts=1797513632.000
+                          | visit_scheme=https
+                          | uag=[REDACTED]
+                          | colo=ISB
+                          | sliver=none
+                          | http=http/2
+                          | loc=[REDACTED]
+                          | tls=TLSv1.3
+                          | sni=plaintext
+                          | warp=off
+                          | gateway=off
+                          | rbi=off
+                          | bext=off
+                          | kex=X25519

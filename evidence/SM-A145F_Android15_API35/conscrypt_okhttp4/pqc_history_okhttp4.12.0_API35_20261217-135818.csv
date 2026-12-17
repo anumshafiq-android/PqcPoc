@@ -1,0 +1,20 @@
+# PQC Handshake History
+# Device: samsung SM-A145F / Android 15 (API 35)
+# TLS provider: AndroidOpenSSL - Android's OpenSSL-backed security provider
+# OkHttp 4.12.0 / Retrofit 3.0.0
+# Bundled TLS (OkHttp + Conscrypt rows): Conscrypt 2.10.0 (bundled)
+# Endpoint: https://www.cloudflare.com/cdn-cgi/trace
+#,Time (UTC),Library,Mode,TLS,kex,Status,Handshake ms,Total ms,Reused,Network
+1,13:57:48,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,176,326,No,Wi-Fi (name unavailable)
+2,13:58:01,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,17,206,No,Wi-Fi (name unavailable)
+3,13:58:01,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,18,94,No,Wi-Fi (name unavailable)
+4,13:58:02,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,21,54,No,Wi-Fi (name unavailable)
+5,13:58:02,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,17,91,No,Wi-Fi (name unavailable)
+6,13:58:02,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,19,59,No,Wi-Fi (name unavailable)
+7,13:58:03,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,19,92,No,Wi-Fi (name unavailable)
+8,13:58:03,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,27,107,No,Wi-Fi (name unavailable)
+9,13:58:03,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,19,90,No,Wi-Fi (name unavailable)
+10,13:58:04,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,20,92,No,Wi-Fi (name unavailable)
+11,13:58:04,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,21,56,No,Wi-Fi (name unavailable)
+# Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):
+# OkHttp + Conscrypt FRESH | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=115.2 ms | median=92.0 ms | kex=X25519MLKEM768
