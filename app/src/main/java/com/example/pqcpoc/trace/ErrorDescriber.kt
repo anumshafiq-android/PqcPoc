@@ -1,5 +1,6 @@
 package com.example.pqcpoc.trace
 
+import com.example.pqcpoc.net.PlayServicesTlsUnavailable
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -13,6 +14,7 @@ object ErrorDescriber {
 
     fun describe(t: Throwable): String {
         val summary = when {
+            t is PlayServicesTlsUnavailable -> "Play services TLS unavailable"
             t is UnknownHostException -> "DNS/network unavailable"
             t is SocketTimeoutException -> "Timeout"
             t is InterruptedIOException && t.message == "timeout" -> "Timeout" // OkHttp callTimeout

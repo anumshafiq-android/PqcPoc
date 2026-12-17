@@ -1,5 +1,6 @@
 package com.example.pqcpoc.trace
 
+import com.example.pqcpoc.net.PlayServicesTlsUnavailable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,5 +58,12 @@ class ErrorDescriberTest {
         assertFalse(msg, msg.contains("fe80"))
         assertFalse(msg, msg.contains("2001:db8"))
         assertTrue(msg, msg.contains("12:30"))
+    }
+
+    @Test fun playServicesUnavailableNamesTheReason() {
+        assertEquals(
+            "Play services TLS unavailable: Google Play services is not available (code 1)",
+            ErrorDescriber.describe(PlayServicesTlsUnavailable("Google Play services is not available (code 1)")),
+        )
     }
 }
