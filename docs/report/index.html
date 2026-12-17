@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Android PQC handshake results</title>
-<meta name="claude:search" content="Short Phase 1 results report for the native Android post-quantum TLS handshake proof of concept. Compares OkHttp and Retrofit on the phone's own TLS with OkHttp over a bundled Conscrypt library on Android 13, 15 and 17 against Cloudflare's trace endpoint. A blue title band with a dot chart of every run, then the results matrix, test cases, evidence, timings, required changes and limitations.">
+<meta name="claude:search" content="Phase 1 results for the native Android post-quantum TLS handshake proof of concept, with a summary of the code changes each app stack (native Android, iOS, Flutter, React Native) needs for hybrid X25519MLKEM768 on Android 9+ and iOS 16+. Covers OkHttp, Retrofit, HttpsURLConnection on the phone's TLS, with the hybrid group requested, bundled Conscrypt, Play services TLS and Cronet against Cloudflare's trace endpoint.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#14161a,#e8ecf5);--mute:light-dark(#525a6b,#9aa4bd);--band:#0b1f4b;--panel:light-dark(#f3f5f9,#0f1b3d);--rule:light-dark(#dde2ec,#22305a);--hy:#e0115f;--cl:light-dark(#7d879c,#8f9ab3);--ok:light-dark(#0f7a4a,#5fd39a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#14161a,#e8ecf5);--mute:light-dark(#525a6b,#9aa4bd);--band:#0b1f4b;--panel:light-dark(#f3f5f9,#0f1b3d);--rule:light-dark(#dde2ec,#22305a);--hy:#e0115f;--cl:light-dark(#7d879c,#8f9ab3);--ok:light-dark(#0f7a4a,#5fd39a);--na:light-dark(#b26a00,#f0b35a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0}
-h1{font-size:clamp(32px,5vw,50px);max-width:18ch}
-h2{font-size:clamp(23px,3vw,32px);margin-bottom:12px;max-width:32ch}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}
+h2{font-size:clamp(23px,3vw,32px);margin-bottom:12px;max-width:34ch}
 h3{font-size:18px;margin-bottom:6px}
-p{margin:0 0 12px;max-width:70ch}
+p{margin:0 0 12px;max-width:72ch}
 code{font:14px "Red Hat Mono",ui-monospace,monospace;overflow-wrap:anywhere}
 .band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
 .in{max-width:1240px;margin-inline:auto}
@@ -27,18 +27,19 @@ code{font:14px "Red Hat Mono",ui-monospace,monospace;overflow-wrap:anywhere}
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);align-items:start}
 @media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
-.kpi b{display:block;font:700 clamp(26px,4vw,38px)/1 "Red Hat Display",sans-serif}
+.kpi b{display:block;font:700 clamp(22px,3vw,34px)/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi span{color:#c9d3ec;font-size:14px}
 .kpi.hy b{color:#ff4d8d}
 .dots{background:#0e2760;border-radius:14px;padding:18px}
-.drow{display:grid;grid-template-columns:7em minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid #23407f}
+.drow{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid #23407f}
 .drow:first-of-type{border-top:0}
 .drow h4{margin:0;font:500 14px/1.3 "Red Hat Text",sans-serif;color:#dfe6f7}
 .drow h4 small{display:block;color:#9fb0d8;font-size:13px}
-.grp{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:6px}
-.grp i{width:9px;height:9px;border-radius:50%;background:#7f8fb5}
+.grp{display:flex;flex-wrap:wrap;gap:3px}
+.grp i{width:7px;height:7px;border-radius:50%;background:#7f8fb5}
 .grp.h i{background:var(--hy)}
-.grp em{flex-basis:100%;font:13px "Red Hat Text",sans-serif;color:#c9d3ec;font-style:normal;margin-top:2px}
+.grp em{flex-basis:100%;font:13px "Red Hat Text",sans-serif;color:#c9d3ec;font-style:normal;margin-top:4px}
 .key{color:#c9d3ec;font-size:13px;margin-top:10px}
 .key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
@@ -56,18 +57,25 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:700;font-size:14px;color:var(--mute)}
 td.k{font-weight:700}
+td.n{font-variant-numeric:tabular-nums}
+tr.sub td{border-top:2px solid var(--rule);font-weight:700;color:var(--mute);font-size:14px;padding-top:16px}
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;color:#fff}
-.tag.h{background:var(--hy)}.tag.c{background:var(--cl)}.tag.p{background:var(--ok);color:light-dark(#fff,#04140c)}
+.tag.h{background:var(--hy)}.tag.c{background:var(--cl)}.tag.p{background:var(--ok);color:light-dark(#fff,#04140c)}.tag.n{background:var(--na);color:light-dark(#fff,#1a1000)}
+.src{font-size:13px;color:var(--mute);display:block;margin-top:3px}
 figure{margin:0}
 figure img{width:100%;height:auto;border-radius:8px;border:1px solid var(--rule);background:#fff}
 figcaption{font-size:14px;color:var(--mute);margin-top:8px}
-ul,ol{margin:0 0 12px;padding-left:1.2em;max-width:72ch}
+ul,ol{margin:0 0 12px;padding-left:1.2em;max-width:74ch}
 li{margin-bottom:6px}
 .note{font-size:14px;color:var(--mute)}
 pre{background:light-dark(#0b1f4b,#0f1b3d);color:#e8ecf5;padding:14px 16px;border-radius:10px;overflow-x:auto;font:13.5px/1.5 "Red Hat Mono",ui-monospace,monospace;margin:0 0 8px}
 .copy{font:inherit;font-size:14px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
 .copy:focus-visible{outline:2px solid var(--hy);outline-offset:2px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400}.stack td:empty{display:none}}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:8px}
+@media(max-width:860px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.verdict .panel b{display:block;font:700 22px/1.2 "Red Hat Display",sans-serif;margin-bottom:6px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack tr.sub{border-bottom:0}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.sub td{padding-inline-start:0}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400}.stack tr.sub td::before{content:none}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -76,38 +84,67 @@ pre{background:light-dark(#0b1f4b,#0f1b3d);color:#e8ecf5;padding:14px 16px;borde
 <header class="band hero">
  <div class="in top">
   <div>
-   <div class="meta">PQC handshake POC · Phase 1 · Native Android · 17 December 2026</div>
-   <h1>Android gets hybrid post-quantum TLS with bundled Conscrypt</h1>
-   <p class="lede">On the phone's own TLS, OkHttp and Retrofit negotiated classical X25519. The same OkHttp client over Conscrypt 2.10.0 bundled in the app negotiated X25519MLKEM768 on every run, at about the same speed, with certificate validation unchanged.</p>
+   <div class="meta">PQC handshake POC · Phase 1 · Native Android · 17–18 December 2026</div>
+   <h1>Android apps get hybrid post-quantum TLS three ways today</h1>
+   <p class="lede">Out of the box, OkHttp, Retrofit and HttpsURLConnection negotiate classical X25519 on every phone. Hybrid X25519MLKEM768 was negotiated on every run when the app asked the phone's TLS for it, bundled Conscrypt, or used Cronet. It added no measurable time, and certificate checks stayed on.</p>
    <div class="kpis">
-    <div class="kpi"><b>0 / 153</b><span>hybrid on the phone's own TLS</span></div>
-    <div class="kpi hy"><b>165 / 165</b><span>hybrid with bundled Conscrypt</span></div>
-    <div class="kpi"><b>79 → 87 ms</b><span>median fresh request on Wi-Fi</span></div>
+    <div class="kpi"><b>0 / 206</b><span>hybrid with default settings</span></div>
+    <div class="kpi hy"><b>297 / 297</b><span>hybrid with one of the three changes</span></div>
+    <div class="kpi"><b>49–58 ms</b><span>median hybrid request, against 46–88 ms classical on the same stack</span></div>
    </div>
   </div>
-  <div class="dots" id="dots" aria-label="Every recorded run, one dot each, grouped by phone and TLS stack">
+  <div class="dots" id="dots" aria-label="Every recorded run, one dot each, grouped by TLS setup">
    <div class="key"><i style="background:#7f8fb5"></i>Classical X25519 &nbsp; <i style="background:#e0115f"></i>Hybrid X25519MLKEM768 · one dot per request</div>
   </div>
  </div>
 </header>
 
 <nav aria-label="Sections"><div class="scroll">
- <a href="#matrix">Results</a><a href="#cases">Test cases</a><a href="#evidence">Evidence</a><a href="#perf">Performance</a><a href="#changes">What it takes</a><a href="#limits">Limitations</a>
+ <a href="#verdict">Conclusion</a><a href="#matrix">Results matrix</a><a href="#perf">Performance</a><a href="#cases">Test cases</a><a href="#evidence">Evidence</a><a href="#stacks">Changes per stack</a><a href="#code">Code</a><a href="#limits">Limitations</a>
 </div></nav>
 
-<section class="band" id="matrix">
+<section class="band" id="verdict">
  <div class="in">
-  <h2>The TLS provider decides the result, not the library</h2>
-  <p>Diagnostic app, GET to <code>https://www.cloudflare.com/cdn-cgi/trace</code>, status taken from Cloudflare's <code>kex</code>. Every run used TLS 1.3 and returned HTTP 200.</p>
-  <div class="scroll"><table class="stack" id="mx"><thead><tr><th>Android (phone)</th><th>Library / TLS provider</th><th>Group</th><th>Runs</th><th>Result</th></tr></thead><tbody></tbody></table></div>
-  <p class="note" style="margin-top:10px">Both OkHttp 4.12.0 and 5.1.0 were tested, with Retrofit 3.0.0; versions made no difference.</p>
+  <h2>The TLS stack decides the result, not the HTTP library</h2>
+  <p>OkHttp 4.12.0 and 5.1.0, Retrofit 3.0.0 and HttpsURLConnection all use the same TLS underneath, and they all behaved the same way on it. What changed the result was which TLS stack ran and whether the hybrid group was offered.</p>
+  <div class="verdict">
+   <div class="panel"><b>Ask the phone's TLS</b><p>Set <code>jdk.tls.namedGroups=X25519MLKEM768,X25519</code>. Hybrid on 91 of 91 runs, through OkHttp, Retrofit, HttpsURLConnection and Play services TLS. No new library. Measured on Android 17 only.</p></div>
+   <div class="panel"><b>Bundle Conscrypt 2.10.0</b><p>Hybrid on 165 of 165 runs on Android 13, 15 and 17, Wi-Fi and mobile data. Same OkHttp and Retrofit code. Adds about 2.8 MB per device and works from Android 5.</p></div>
+   <div class="panel"><b>Use Cronet</b><p>Hybrid by default on 41 of 41 runs, from Play services (Chromium 159) and embedded (Chromium 155). Needs nothing set, but it replaces the HTTP client. Embedded adds about 7 MB per device.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="matrix">
+ <div class="in">
+  <h2>Results matrix</h2>
+  <p>Every run was a GET to <code>https://www.cloudflare.com/cdn-cgi/trace</code>; the status comes from Cloudflare's <code>kex</code>. All runs used TLS 1.3 and returned HTTP 200. Phones: Google Pixel 4 (Android 13), Samsung Galaxy A14 (Android 15), Samsung Galaxy A17 (Android 17).</p>
+  <div class="scroll"><table class="stack" id="mx"><thead><tr><th>Stack / OS</th><th>Library / version</th><th>TLS / group</th><th>Runs</th><th>Result / changes</th></tr></thead><tbody></tbody></table></div>
+  <p class="note" style="margin-top:10px">"PQC requested" means <code>jdk.tls.namedGroups=X25519MLKEM768,X25519</code> was set while the request ran. On the A17 the phone's built-in Conscrypt offers <code>X25519, P-256, P-384</code> by default, while supporting the hybrid group. Play services TLS on the A17 turned out to be the same built-in Conscrypt, so it behaves like the phone's own TLS.</p>
+ </div>
+</section>
+
+<section class="band" id="perf">
+ <div class="in">
+  <h2>Hybrid key exchange added no measurable time</h2>
+  <p>The fairest comparison is the Play services TLS session on the Galaxy A17: the same TLS stack, the same network and the same minute, with only the key exchange group changed. 10–11 requests per row, Wi-Fi.</p>
+  <div class="scroll"><table class="stack" id="pf"><thead><tr><th>Metric</th><th>Classical X25519</th><th>Hybrid X25519MLKEM768</th></tr></thead><tbody></tbody></table></div>
+  <div class="two" style="margin-top:20px">
+   <div>
+    <h3>Across all three phones</h3>
+    <p>Phone's own TLS (classical) against bundled Conscrypt (hybrid), fresh connections on Wi-Fi: median 79 ms against 87 ms, average 101.2 ms against 107.4 ms. The TLS phase measured on the phone had a median of 14 ms against 19 ms.</p>
+   </div>
+   <div>
+    <p class="note">Indicative only: a public endpoint, not a controlled benchmark. Total time is the whole request, not the handshake. Not counted: the 18 December session for the newest options, because the Wi-Fi slowed for every client part-way through (handshakes went from about 15 ms to about 230 ms). In the runs just before the slowdown, the six new options took 88–213 ms. Mobile data on the A17 was 1–5 s for both classical and hybrid.</p>
+   </div>
+  </div>
  </div>
 </section>
 
 <section class="band alt" id="cases">
  <div class="in">
   <h2>All ten mandatory test cases pass</h2>
-  <div class="scroll"><table class="stack" id="tc"><thead><tr><th>ID</th><th>Scenario</th><th>Observed</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll"><table class="stack" id="tc"><thead><tr><th>ID</th><th>Scenario</th><th>Result</th><th></th></tr></thead><tbody></tbody></table></div>
  </div>
 </section>
 
@@ -118,39 +155,45 @@ pre{background:light-dark(#0b1f4b,#0f1b3d);color:#e8ecf5;padding:14px 16px;borde
    <figure><img src="classical.png" alt="Galaxy A14 result: Retrofit on AndroidOpenSSL, key exchange X25519, Classical fallback" loading="lazy"><figcaption>Galaxy A14 · Retrofit on the phone's TLS · <b>Classical fallback</b></figcaption></figure>
    <figure><img src="hybrid.png" alt="Galaxy A14 result: OkHttp with bundled Conscrypt 2.10.0, key exchange X25519MLKEM768, Hybrid PQC negotiated" loading="lazy"><figcaption>Galaxy A14 · OkHttp + bundled Conscrypt · <b>Hybrid PQC negotiated</b></figcaption></figure>
   </div>
-  <p class="note" style="margin-top:12px">For bundled Conscrypt the phone also reports the group it negotiated ("local"); it matched Cloudflare on every run.</p>
+  <p class="note" style="margin-top:12px">Raw trace files, screenshots and history exports are kept per phone, library and app build. Bundled Conscrypt also reports the group locally; it matched Cloudflare on every run. The socket class recorded for each run confirms which TLS stack carried it.</p>
  </div>
 </section>
 
-<section class="band alt" id="perf">
+<section class="band alt" id="stacks">
  <div class="in">
-  <h2>Hybrid cost about 8 ms at the median</h2>
-  <div class="two">
-   <div class="scroll"><table id="pf"><thead><tr><th>Fresh connections, Wi-Fi</th><th>Classical</th><th>Hybrid</th></tr></thead><tbody></tbody></table></div>
-   <div>
-    <p>Indicative only: a public endpoint, not a controlled benchmark. "TLS phase" is measured on the phone from OkHttp's connection events.</p>
-    <p class="note">Mobile data (Galaxy A17 only) was much slower for both stacks, and the sessions are not comparable.</p>
+  <h2>Code changes per stack for Android 9+ and iOS 16+</h2>
+  <p>What an existing app needs to change to negotiate X25519MLKEM768 when the server supports it. Each row says where its facts come from. Only the native Android rows were measured in this POC. The iOS, Flutter and React Native rows come from platform documentation and from how those frameworks route requests, and need confirming by their developers.</p>
+  <div class="scroll"><table class="stack" id="st"><thead><tr><th>Stack</th><th>Today, no change</th><th>Change for hybrid</th><th>Size of change</th><th>OS coverage</th></tr></thead><tbody></tbody></table></div>
+  <div class="two" style="margin-top:20px">
+   <div class="panel">
+    <h3>Recommendation</h3>
+    <ul style="margin:0">
+     <li><b>Android, all stacks:</b> bundle Conscrypt 2.10.0 behind OkHttp. It is the only measured route that works from Android 9 up, it is about 15 lines in one place, and Retrofit and React Native's networking use it unchanged.</li>
+     <li><b>Apps already on Cronet</b> (or Flutter with the native adapter) get hybrid without changes.</li>
+     <li><b>iOS:</b> no code change. iOS 26 and later negotiate hybrid automatically; iOS 16–18 stay classical, and no URLSession setting changes that.</li>
+     <li><b>Later:</b> when the phone's own TLS offers hybrid by default (reportedly being prepared for Android 18), the bundled library can go.</li>
+    </ul>
+   </div>
+   <div class="panel">
+    <h3>Risks to plan for</h3>
+    <ul style="margin:0">
+     <li>The hybrid ClientHello is about 1.2 KB larger. Some servers and middleboxes reset it: Apple documents this for iOS 26, and we saw resets towards badssl.com on the Pixel 4. Test the app's own back-ends and networks before rollout.</li>
+     <li>A bundled Conscrypt does not get the phone's security updates; the app must update it.</li>
+     <li>The "request it" route is proven on Android 17 only. On Android 10–16, whether the phone's Conscrypt supports the group, and what it does with a name it doesn't know, must be checked first. Android 9's TLS cannot be updated and does not support the group.</li>
+    </ul>
    </div>
   </div>
  </div>
 </section>
 
-<section class="band" id="changes">
+<section class="band" id="code">
  <div class="in">
-  <h2>What it takes in an existing app (Android 9 and later)</h2>
+  <h2>The code, for native Android and React Native</h2>
   <div class="two">
    <div>
-    <ol>
-     <li>Add <code>org.conscrypt:conscrypt-android:2.10.0</code> (supports Android 5.0+).</li>
-     <li>Give OkHttp a Conscrypt socket factory with the platform's default trust manager. Retrofit needs no change.</li>
-     <li>Create the factory <b>once</b> and reuse it, or connection reuse stops working.</li>
-    </ol>
-    <p>About 15 lines in one place if the app shares one <code>OkHttpClient</code>. No R8 changes. Adds about 2.7 MB per phone. The app must keep Conscrypt updated itself.</p>
-    <p class="note">Shortest alternative, untested here: <code>Security.insertProviderAt(Conscrypt.newProvider(), 1)</code> in <code>Application.onCreate</code> switches all TLS in the app.</p>
-   </div>
-   <div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px"><h3 style="margin:0">Client setup</h3><button class="copy" id="cp" type="button">Copy</button></div>
-<pre id="code">val trust = TrustManagerFactory
+    <div class="codehead"><h3 style="margin:0">Bundled Conscrypt for OkHttp</h3><button class="copy" data-for="c1" type="button">Copy</button></div>
+<pre id="c1">// build.gradle: implementation("org.conscrypt:conscrypt-android:2.10.0")
+val trust = TrustManagerFactory
     .getInstance(TrustManagerFactory.getDefaultAlgorithm())
     .apply { init(null as KeyStore?) }
     .trustManagers.filterIsInstance&lt;X509TrustManager&gt;().single()
@@ -162,12 +205,22 @@ val socketFactory = SSLContext
 
 val client = OkHttpClient.Builder()
     .sslSocketFactory(socketFactory, trust)
-    .build()</pre>
+    .build()                             // Retrofit: unchanged</pre>
+    <p class="note">Create the factory once: OkHttp compares it when pooling, so a new one per call stops connection reuse.</p>
    </div>
-  </div>
-  <div class="panel" style="margin-top:16px">
-   <h3>Without bundling: ask the phone's own TLS</h3>
-   <p style="margin:0">The phone's built-in Conscrypt on the Galaxy A17 supports X25519MLKEM768 but offers only <code>X25519, P-256, P-384</code> by default. It honours the standard <code>jdk.tls.namedGroups</code> property, so an app may be able to request the hybrid group without bundling. This route was not tested in this POC; support on Android 9–16 is unknown.</p>
+   <div>
+    <div class="codehead"><h3 style="margin:0">React Native (Android): same client for fetch and Axios</h3><button class="copy" data-for="c2" type="button">Copy</button></div>
+<pre id="c2">// MainApplication.onCreate(), before React starts
+OkHttpClientProvider.setOkHttpClientFactory {
+    OkHttpClientProvider.createClientBuilder()
+        .sslSocketFactory(socketFactory, trust) // from the left
+        .build()
+}</pre>
+    <div class="codehead" style="margin-top:16px"><h3 style="margin:0">Request it on the phone's TLS (Android 17)</h3><button class="copy" data-for="c3" type="button">Copy</button></div>
+<pre id="c3">// Application.onCreate(): offer hybrid first, X25519 as fallback
+System.setProperty("jdk.tls.namedGroups", "X25519MLKEM768,X25519")</pre>
+    <p class="note">The tested list leaves out P-256 and P-384, which the phone offers by default. Add them back, with names checked on a device, before using this in production.</p>
+   </div>
   </div>
  </div>
 </section>
@@ -178,13 +231,15 @@ val client = OkHttpClient.Builder()
   <div class="two">
    <ul>
     <li>Results cover the connection to Cloudflare only. No Wireshark capture of the Server Hello was taken.</li>
-    <li>One phone per Android version; Android 9–12, 14 and 16 not tested.</li>
-    <li>Certificate tests (TC10) passed, but on the Pixel 4 the connection to badssl.com was often reset with bundled Conscrypt before the check ran. A likely cause is the larger hybrid ClientHello (about 1.2 KB more); not yet confirmed.</li>
+    <li>One phone per Android version: 13, 15 and 17. Android 9–12, 14 and 16 were not tested. The POC app's minimum is Android 10.</li>
+    <li>The newest options (PQC requested, HttpsURLConnection, Cronet) were run on the Galaxy A17 only.</li>
+    <li>Certificate tests (TC10) passed for every option. On the Pixel 4, connections to badssl.com were often reset with bundled Conscrypt before the check ran; no bad certificate was ever accepted.</li>
     <li>The trace's <code>colo</code> field reveals the approximate city; IP, user agent and location are redacted.</li>
    </ul>
    <ul>
-    <li><b>Next:</b> test against your own back-end and on users' networks before rollout.</li>
-    <li><b>Next:</b> test the <code>jdk.tls.namedGroups</code> route on the phone's own TLS.</li>
+    <li><b>Next:</b> run the "PQC requested" option on Android 10–16 phones to see how far the no-library route reaches.</li>
+    <li><b>Next:</b> confirm the iOS, Flutter and React Native rows with those developers' measurements, especially Flutter's default Dio and HTTP clients.</li>
+    <li><b>Next:</b> test against the apps' own back-ends and on users' networks.</li>
     <li><b>Phase 2:</b> Wireshark capture, controlled server policy, more Android versions.</li>
    </ul>
   </div>
@@ -194,24 +249,52 @@ val client = OkHttpClient.Builder()
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const phones=[["Pixel 4","Android 13",44,44],["Galaxy A14","Android 15",54,44],["Galaxy A17","Android 17",55,77]];
+const groups=[["Phone's own TLS","default settings",206,0],["Phone's own TLS","PQC requested",91,1],["Bundled Conscrypt","2.10.0",165,1],["Cronet","Play services + embedded",41,1]];
 const dot=n=>'<i></i>'.repeat(n);
-document.getElementById('dots').insertAdjacentHTML('afterbegin',phones.map(([p,o,c,h])=>`<div class="drow"><h4>${p}<small>${o}</small></h4><div><div class="grp">${dot(c)}<em>${c} classical · phone's own TLS</em></div><div class="grp h">${dot(h)}<em>${h} hybrid · bundled Conscrypt</em></div></div></div>`).join(''));
+document.getElementById('dots').insertAdjacentHTML('afterbegin',groups.map(([a,b,n,h])=>`<div class="drow"><h4>${a}<small>${b}</small></h4><div class="grp${h?' h':''}">${dot(n)}<em>${n} ${h?'hybrid':'classical'}</em></div></div>`).join(''));
 
 const cl='<span class="tag c">Classical</span>',hy='<span class="tag h">Hybrid PQC</span>';
-const P="OkHttp, Retrofit · phone's AndroidOpenSSL",B="OkHttp · bundled Conscrypt 2.10.0";
-const mx=[["17 (Galaxy A17)",P,"X25519","55",cl],["17 (Galaxy A17)",B,"X25519MLKEM768","77",hy],["15 (Galaxy A14)",P,"X25519","54",cl],["15 (Galaxy A14)",B,"X25519MLKEM768","44",hy],["13 (Pixel 4)",P,"X25519","44",cl],["13 (Pixel 4)",B,"X25519MLKEM768","44",hy]];
-document.querySelector('#mx tbody').innerHTML=mx.map(r=>`<tr><td class="k">${esc(r[0])}</td><td>${esc(r[1])}</td><td><code>${esc(r[2])}</code></td><td>${esc(r[3])}</td><td>${r[4]}</td></tr>`).join('');
+const OK="OkHttp 4.12.0 / 5.1.0, Retrofit 3.0.0";
+const mx=[
+ ["sub","Android 17 (Galaxy A17)"],
+ ["Android / 17",OK+" · phone's TLS","TLS 1.3 / X25519","58",cl,"No change: classical by default"],
+ ["Android / 17","HttpsURLConnection · phone's TLS","TLS 1.3 / X25519","6",cl,"No change: classical by default"],
+ ["Android / 17","OkHttp + Play services TLS 26.48","TLS 1.3 / X25519","44",cl,"Same as the phone's TLS on this phone"],
+ ["Android / 17","OkHttp, Retrofit · PQC requested","TLS 1.3 / X25519MLKEM768","30",hy,"Set one system property; no new library"],
+ ["Android / 17","HttpsURLConnection · PQC requested","TLS 1.3 / X25519MLKEM768","16",hy,"Set one system property; no new library"],
+ ["Android / 17","OkHttp + Play services TLS · PQC requested","TLS 1.3 / X25519MLKEM768","45",hy,"Set one system property; needs Play services"],
+ ["Android / 17","OkHttp + bundled Conscrypt 2.10.0","TLS 1.3 / X25519MLKEM768","77",hy,"Add Conscrypt; pass its socket factory to OkHttp"],
+ ["Android / 17","Cronet 159 (Play services)","TLS 1.3 / X25519MLKEM768","15",hy,"Hybrid by default; switch to Cronet's client"],
+ ["Android / 17","Cronet 155 (embedded)","TLS 1.3 / X25519MLKEM768","26",hy,"Hybrid by default; switch to Cronet's client, +7 MB"],
+ ["sub","Android 15 (Galaxy A14) and Android 13 (Pixel 4)"],
+ ["Android / 15",OK+" · phone's TLS","TLS 1.3 / X25519","54",cl,"No change: classical by default"],
+ ["Android / 15","OkHttp + bundled Conscrypt 2.10.0","TLS 1.3 / X25519MLKEM768","44",hy,"Add Conscrypt; pass its socket factory to OkHttp"],
+ ["Android / 13",OK+" · phone's TLS","TLS 1.3 / X25519","44",cl,"No change: classical by default"],
+ ["Android / 13","OkHttp + bundled Conscrypt 2.10.0","TLS 1.3 / X25519MLKEM768","44",hy,"Add Conscrypt; pass its socket factory to OkHttp"]
+];
+document.querySelector('#mx tbody').innerHTML=mx.map(r=>r[0]==='sub'?`<tr class="sub"><td colspan="5">${esc(r[1])}</td></tr>`:`<tr><td class="k">${esc(r[0])}</td><td>${esc(r[1])}</td><td><code>${esc(r[2])}</code></td><td class="n">${esc(r[3])}</td><td>${r[4]}<span class="src">${esc(r[5])}</span></td></tr>`).join('');
+
+const pf=[["Median total, fresh","88 ms (OkHttp 4) · 46 ms (OkHttp 5)","58 ms · 49 ms"],["Average total, fresh","118.8 ms · 82.5 ms","64.7 ms · 53.8 ms"],["Median total, warm (reused)","32 ms · 26 ms","28 ms · 29 ms"],["Success rate","44 / 44","43 / 43"],["Negotiated group","X25519","X25519MLKEM768"]];
+document.querySelector('#pf tbody').innerHTML=pf.map(r=>`<tr><td class="k">${r[0]}</td><td class="n">${r[1]}</td><td class="n"><b>${r[2]}</b></td></tr>`).join('');
 
 const ok='<span class="tag p">Pass</span>';
-const tc=[["TC01","GET trace endpoint","HTTP 200 on all 318 runs"],["TC02","TLS version","TLS 1.3 on every run"],["TC03","Hybrid client","X25519MLKEM768 on 165 of 165 bundled-Conscrypt runs"],["TC04","Classical client","X25519 on 153 of 153 platform runs"],["TC05","Missing or unknown kex","Shown as Unverified (unit tested; never occurred)"],["TC06","Repeated requests","11+ runs per configuration, fresh and warm separate"],["TC07","Library versions","OkHttp 4 and 5, Retrofit 3: no difference"],["TC08","OS versions","Android 13, 15, 17: same pattern"],["TC09","Request timing","Recorded for every run"],["TC10","Certificate validation","Expired and wrong-host certificates rejected on all phones"]];
+const tc=[["TC01","GET trace endpoint","HTTP 200 on all 503 recorded runs"],["TC02","TLS version","TLS 1.3 on every run"],["TC03","Hybrid client","X25519MLKEM768 on 297 of 297 runs across three routes"],["TC04","Classical client","X25519 on 206 of 206 runs with default settings"],["TC05","Missing or unknown kex","Shown as Unverified (unit tested; never occurred)"],["TC06","Repeated requests","10–11 runs per configuration, fresh and warm recorded separately"],["TC07","Library versions","OkHttp 4 and 5, Retrofit 3, Cronet 155 and 159: no difference within a TLS stack"],["TC08","OS versions","Android 13, 15, 17: classical by default, hybrid with bundled Conscrypt on all three"],["TC09","Request timing","Total time on every run; handshake time where the client exposes it"],["TC10","Certificate validation","Expired and wrong-host certificates rejected by every option, including Cronet"]];
 document.querySelector('#tc tbody').innerHTML=tc.map(r=>`<tr><td class="k">${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${ok}</td></tr>`).join('');
 
-const pf=[["Average total","101.2 ms","107.4 ms"],["Median total","79 ms","87 ms"],["Median TLS phase","14 ms","19 ms"],["Success rate (all runs)","153 / 153","165 / 165"],["Group","X25519","X25519MLKEM768"]];
-document.querySelector('#pf tbody').innerHTML=pf.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><b>${r[2]}</b></td></tr>`).join('');
+const M='<span class="tag p">Measured</span>',D='<span class="tag n">Docs, not measured</span>';
+const st=[
+ ["Native Android","OkHttp, Retrofit","Classical (X25519) on Android 13, 15, 17",M,"Bundle Conscrypt 2.10.0 and give OkHttp its socket factory. Retrofit unchanged.","About 15 lines in one place; +1 dependency; about 2.8 MB per device","Android 5+ (so 9+). Hybrid measured on 13, 15, 17"],
+ ["Native Android","Alternative: phone's TLS","Classical by default",M,"Set jdk.tls.namedGroups at app start.","1 line; no dependency","Measured on 17. Android 10–16 unknown; Android 9 cannot"],
+ ["Native Android","Alternative: Cronet","Hybrid by default",M,"Replace OkHttp with Cronet, or run OkHttp calls through it.","Large: a new HTTP client; embedded +7 MB per device, or Play services (0 MB)","Android 7+ (embedded), 6+ with Google Play"],
+ ["Native iOS","URLSession, Alamofire","Hybrid by default on iOS 26+; classical on iOS 16–18",D,"None. Alamofire uses URLSession.","0 lines","iOS 26+ automatic. iOS 16–18: no URLSession setting enables it"],
+ ["Flutter","Dio / http on Android","Uses Dart's own TLS (BoringSSL); hybrid not documented",D,"Use the native adapter: Dio's NativeAdapter or package:http's cronet_http, which run on Cronet.","A few lines where the client is created; +8 MB if Cronet is embedded","Android, from what Cronet supports; Cronet measured hybrid here"],
+ ["Flutter","Dio / http on iOS","Uses Dart's own TLS; hybrid not documented",D,"Use the native adapter (Cupertino, which runs on URLSession).","A few lines; same adapter change as Android","iOS 26+ hybrid; iOS 16–18 classical"],
+ ["React Native","Fetch, Axios on Android","Run on React Native's OkHttp, over the phone's TLS: classical",D,"Register an OkHttpClientFactory that uses the bundled Conscrypt factory.","About 20 lines of native code in MainApplication + 1 dependency","Same as native Android (9+)"],
+ ["React Native","Fetch, Axios on iOS","Run on NSURLSession",D,"None.","0 lines","iOS 26+ automatic; iOS 16–18 classical"]
+];
+document.querySelector('#st tbody').innerHTML=st.map(r=>`<tr><td class="k">${esc(r[0])}<span class="src">${esc(r[1])}</span></td><td>${esc(r[2])}<span class="src">${r[3]}</span></td><td>${esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td></tr>`).join('');
 
-const cp=document.getElementById('cp');
-cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById('code').textContent);cp.textContent='Copied'}catch(e){cp.textContent='Select and copy'}setTimeout(()=>cp.textContent='Copy',1800)});
+for(const b of document.querySelectorAll('.copy'))b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(b.dataset.for).textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1800)});
 }
 </script>
 </body>
