@@ -18,7 +18,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.Security
 
-/** Play services TLS reaches Cloudflare on its own sockets. Does not assert hybrid: that is the measurement. Needs Google Play and internet. */
+/**
+ * Play services TLS reaches Cloudflare through the GmsCore_OpenSSL provider. Does not assert hybrid or which Conscrypt
+ * the socket comes from: both are measurements. On Android 10+ Play services may hand back the phone's own Conscrypt
+ * (logcat: "Installed default security provider AndroidOpenSSL (via CompatProvider)"). Needs Google Play and internet.
+ */
 @RunWith(AndroidJUnit4::class)
 class PlayServicesSmokeTest {
     private val url = "https://www.cloudflare.com/cdn-cgi/trace"
@@ -32,7 +36,7 @@ class PlayServicesSmokeTest {
     private fun build(raw: RawOutcome, mode: ConnMode = ConnMode.FRESH) =
         ResultBuilder.build(1, 0, Library.PLAY_SERVICES, "test", mode, net, url, raw)
 
-    @Test fun playServicesRunUsesAPlayServicesSocket() = runBlocking {
+    @Test fun playServicesRunGoesThroughTheGmsCoreProvider() = runBlocking {
         val raw = probe(requestPqc = false).run(url, ConnMode.FRESH)
         assertNull(raw.error?.toString(), raw.error)
         val r = build(raw)
@@ -40,7 +44,7 @@ class PlayServicesSmokeTest {
         assertEquals(200, r.httpCode)
         assertEquals("TLSv1.3", r.tlsVersionTrace)
         assertNotNull("Cloudflare kex", r.kex)
-        assertTrue(r.socketClass, r.socketClass!!.startsWith("com.google.android.gms.org.conscrypt"))
+        assertNotNull("socket class recorded", r.socketClass)
         assertTrue(r.tlsProvider, r.tlsProvider!!.startsWith(PlayServicesTls.PROVIDER_NAME))
     }
 
