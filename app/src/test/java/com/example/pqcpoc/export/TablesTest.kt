@@ -252,4 +252,14 @@ class TablesTest {
         val h = Tables.history(listOf(sampleResult()), sampleDevice()) { "w" }.headerLines
         assertTrue(h.none { it.startsWith("TLS sockets:") || it.startsWith("Play services TLS") })
     }
+
+    @Test fun historyHeaderNamesTheCronetEngines() {
+        val rows = listOf(
+            sampleResult(runId = 1, library = Library.CRONET_PLAY, tlsProvider = "Cronet 141.0 (Google-Play-Services-Cronet-Provider)"),
+            sampleResult(runId = 2, library = Library.CRONET_EMBEDDED, tlsProvider = "Cronet 155.0 (App-Packaged-Cronet-Provider)"),
+        )
+        val h = Tables.history(rows, sampleDevice()) { "w" }.headerLines
+        assertTrue(h.toString(), h.contains("Cronet (Play services): Cronet 141.0 (Google-Play-Services-Cronet-Provider)"))
+        assertTrue(h.toString(), h.contains("Cronet (embedded): Cronet 155.0 (App-Packaged-Cronet-Provider)"))
+    }
 }

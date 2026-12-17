@@ -10,6 +10,8 @@ import com.example.pqcpoc.export.TableImageRenderer
 import com.example.pqcpoc.export.Tables
 import com.example.pqcpoc.model.*
 import com.example.pqcpoc.net.ConscryptProbe
+import com.example.pqcpoc.net.CronetProbe
+import com.example.pqcpoc.net.CronetSource
 import com.example.pqcpoc.net.HttpClientFactory
 import com.example.pqcpoc.net.OkHttpProbe
 import com.example.pqcpoc.net.PlatformTlsPin
@@ -17,6 +19,7 @@ import com.example.pqcpoc.net.PlayServicesProbe
 import com.example.pqcpoc.net.PlayServicesTls
 import com.example.pqcpoc.net.RetrofitProbe
 import com.example.pqcpoc.net.TlsProbe
+import com.example.pqcpoc.net.UrlConnectionProbe
 import com.example.pqcpoc.results.ResultLog
 import com.example.pqcpoc.trace.NetworkLabeler
 import com.example.pqcpoc.trace.ResultBuilder
@@ -72,6 +75,12 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
         Library.CONSCRYPT to ConscryptProbe(baseClient),
         Library.PLAY_SERVICES to PlayServicesProbe(baseClient, requestPqc = false, playServicesVersion) { PlayServicesTls.provider(app) },
         Library.PLAY_SERVICES_PQC to PlayServicesProbe(baseClient, requestPqc = true, playServicesVersion) { PlayServicesTls.provider(app) },
+        Library.OKHTTP_PQC to OkHttpProbe(baseClient, requestPqc = true),
+        Library.RETROFIT_PQC to RetrofitProbe(baseClient, requestPqc = true),
+        Library.URLCONNECTION to UrlConnectionProbe(requestPqc = false),
+        Library.URLCONNECTION_PQC to UrlConnectionProbe(requestPqc = true),
+        Library.CRONET_PLAY to CronetProbe(app, CronetSource.PLAY_SERVICES),
+        Library.CRONET_EMBEDDED to CronetProbe(app, CronetSource.EMBEDDED),
     )
     private val _state = MutableStateFlow(UiState(device = DeviceInfoCollector.collect(playServicesVersion)))
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -81,6 +90,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     private var lastProbeKey: String? = null
 
     init {
+        PlatformTlsPin.sharedPqc // same reason, for the PQC-requested OkHttp and Retrofit runs
         PlatformTlsPin.shared // built before any Play services run, so its trust manager comes from the platform provider
         networkInfo.start()
         viewModelScope.launch { networkInfo.snapshot.collect { snap -> _state.update { it.copy(network = snap) } } }
@@ -88,6 +98,9 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         networkInfo.stop()
+        // close() takes a lock that engine creation can hold for up to 30 s (Play services install), so never on the main thread
+        val cronet = probes.values.filterIsInstance<CronetProbe>()
+        if (cronet.isNotEmpty()) Thread({ cronet.forEach { it.close() } }, "cronet-close").start()
         baseClient.dispatcher.executorService.shutdown()
     }
 
