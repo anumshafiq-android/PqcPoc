@@ -1,0 +1,187 @@
+package com.example.pqcpoc.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.pqcpoc.device.DeviceInfoCollector
+import com.example.pqcpoc.device.NetworkInfoProvider
+import com.example.pqcpoc.export.EvidenceExporter
+import com.example.pqcpoc.export.TableImageRenderer
+import com.example.pqcpoc.export.Tables
+import com.example.pqcpoc.model.*
+import com.example.pqcpoc.net.HttpClientFactory
+import com.example.pqcpoc.net.OkHttpProbe
+import com.example.pqcpoc.net.RetrofitProbe
+import com.example.pqcpoc.net.TlsProbe
+import com.example.pqcpoc.results.ResultLog
+import com.example.pqcpoc.trace.NetworkLabeler
+import com.example.pqcpoc.trace.ResultBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+data class UiState(
+    val device: DeviceInfo,
+    val network: NetworkSnapshot = NetworkSnapshot(NetworkType.NONE, null, false),
+    val url: String = DiagnosticsViewModel.DEFAULT_URL,
+    val library: Library = Library.OKHTTP,
+    val mode: ConnMode = ConnMode.FRESH,
+    val running: Boolean = false,
+    val progress: String? = null,
+    val latest: ProbeResult? = null,
+    val history: List<ProbeResult> = emptyList(),
+    val userNetworkLabel: String = "",
+    val includeWifiNameInExports: Boolean = true,
+    val message: String? = null,
+)
+
+class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
+    companion object {
+        const val DEFAULT_URL = "https://www.cloudflare.com/cdn-cgi/trace"
+        const val BATCH_SIZE = 10
+        private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
+    }
+
+    private val networkInfo = NetworkInfoProvider(app)
+    private val exporter = EvidenceExporter(app)
+    private val displayLabeler = NetworkLabeler()
+    private val exportLabeler = NetworkLabeler() // keeps Wi-Fi #N numbering stable for the session
+    private val log = ResultLog()
+    private val baseClient = HttpClientFactory.create()
+    private val probes: Map<Library, TlsProbe> = mapOf(
+        Library.OKHTTP to OkHttpProbe(baseClient),
+        Library.RETROFIT to RetrofitProbe(baseClient),
+    )
+    private val _state = MutableStateFlow(UiState(device = DeviceInfoCollector.collect()))
+    val state: StateFlow<UiState> = _state.asStateFlow()
+    private var job: Job? = null
+
+    init {
+        networkInfo.start()
+        viewModelScope.launch {
+            var previousKey: String? = null
+            networkInfo.snapshot.collect { snap ->
+                // Drop pooled connections opened on the previous network so a WARM run can't reuse them.
+                if (previousKey != null && previousKey != snap.key) {
+                    viewModelScope.launch(Dispatchers.IO) { baseClient.connectionPool.evictAll() }
+                }
+                previousKey = snap.key
+                _state.update { it.copy(network = snap) }
+            }
+        }
+    }
+
+    override fun onCleared() = networkInfo.stop()
+
+    fun displayLabel(n: NetworkSnapshot): String = displayLabeler.label(n, includeName = true)
+
+    fun setUrl(v: String) = _state.update { it.copy(url = v) }
+    fun setLibrary(v: Library) = _state.update { it.copy(library = v) }
+    fun setMode(v: ConnMode) = _state.update { it.copy(mode = v) }
+    fun setUserNetworkLabel(v: String) = _state.update { it.copy(userNetworkLabel = v) }
+    fun setIncludeWifiName(v: Boolean) = _state.update { it.copy(includeWifiNameInExports = v) }
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+    fun refreshNetwork() = networkInfo.restart()
+
+    fun runOnce() = run(1)
+    fun runBatch() = run(BATCH_SIZE)
+    fun cancel() { job?.cancel() }
+
+    fun clearHistory() {
+        log.clear()
+        _state.update { it.copy(latest = null, history = emptyList()) }
+    }
+
+    private fun currentNetwork(): NetworkSnapshot {
+        val s = _state.value
+        val n = s.network
+        return if (n.type == NetworkType.WIFI && n.name == null && s.userNetworkLabel.isNotBlank()) {
+            n.copy(name = s.userNetworkLabel.trim())
+        } else n
+    }
+
+    private fun run(times: Int) {
+        if (job?.isActive == true) return
+        val s = _state.value
+        val probe = probes.getValue(s.library)
+        val previous = job
+        job = viewModelScope.launch {
+            previous?.join() // a cancelled blocking call may still be finishing; never overlap runs
+            _state.update { it.copy(running = true) }
+            var batchNetworkKey: String? = null
+            try {
+                for (i in 1..times) {
+                    _state.update { it.copy(progress = "Run $i of $times") }
+                    val net = currentNetwork()
+                    val changed = batchNetworkKey != null && batchNetworkKey != net.key
+                    if (batchNetworkKey == null) batchNetworkKey = net.key
+                    val raw = probe.run(s.url.trim(), s.mode)
+                    val result = ResultBuilder.build(
+                        log.nextRunId(), System.currentTimeMillis(), probe.library, probe.libraryVersion, s.mode, net, raw,
+                    ).copy(networkChangedDuringBatch = changed)
+                    log.add(result)
+                    _state.update { it.copy(latest = result, history = log.all()) }
+                }
+            } finally {
+                _state.update { it.copy(running = false, progress = null) }
+            }
+        }
+    }
+
+    // ---- Exports ----
+
+    private fun exportLabel(n: NetworkSnapshot) = exportLabeler.label(n, _state.value.includeWifiNameInExports)
+    private fun stamp(): String = STAMP.format(Instant.now())
+
+    fun saveResultImage(share: Boolean = false) = export {
+        val s = _state.value
+        val r = s.latest ?: return@export "Run a test first"
+        val table = Tables.result(r, s.device, exportLabel(r.network))
+        val base = "pqc_result_${r.library.label}_API${s.device.sdkInt}_${r.mode.name}_${stamp()}"
+        val png = exporter.savePng(TableImageRenderer.render(table), "$base.png")
+        exporter.saveText(table.toText(), "$base.txt", "text/plain")
+        if (share) exporter.share(png, "image/png")
+        "Saved $base.png to Pictures/PQC-POC"
+    }
+
+    fun copyResultText() {
+        val s = _state.value
+        val r = s.latest ?: return
+        exporter.copy("PQC result", Tables.result(r, s.device, exportLabel(r.network)).toText())
+        _state.update { it.copy(message = "Result copied to clipboard") }
+    }
+
+    fun saveHistoryImage() = export {
+        val s = _state.value
+        if (s.history.isEmpty()) return@export "No runs yet"
+        val table = Tables.history(s.history, s.device) { exportLabel(it) }
+        val base = "pqc_history_API${s.device.sdkInt}_${stamp()}"
+        exporter.savePng(TableImageRenderer.render(table), "$base.png")
+        exporter.saveText(table.toCsv(), "$base.csv", "text/csv")
+        "Saved $base.png to Pictures/PQC-POC and $base.csv to Download/PQC-POC"
+    }
+
+    fun exportCsv() = export {
+        val s = _state.value
+        if (s.history.isEmpty()) return@export "No runs yet"
+        val table = Tables.history(s.history, s.device) { exportLabel(it) }
+        val base = "pqc_history_API${s.device.sdkInt}_${stamp()}"
+        val uri = exporter.saveText(table.toCsv(), "$base.csv", "text/csv")
+        exporter.share(uri, "text/csv")
+        "Saved $base.csv to Download/PQC-POC"
+    }
+
+    private fun export(block: () -> String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val msg = try { block() } catch (e: Exception) { "Export failed: ${e.message}" }
+            _state.update { it.copy(message = msg) }
+        }
+    }
+}
