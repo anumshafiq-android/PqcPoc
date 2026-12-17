@@ -4,7 +4,10 @@ import com.example.pqcpoc.model.ConnMode
 import com.example.pqcpoc.model.Library
 import com.example.pqcpoc.model.Reuse
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -12,6 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.net.ServerSocket
 
 /** HttpsURLConnection against an HTTPS mock server; the test trust store is injected through baseFactory. */
 class UrlConnectionProbeTest {
@@ -41,6 +45,7 @@ class UrlConnectionProbeTest {
         assertNotNull(raw.socketClass)
         assertTrue(raw.tlsVersionLocal, raw.tlsVersionLocal!!.startsWith("TLSv1"))
         assertNotNull(raw.cipherSuite)
+        assertNotNull(raw.timings.handshakeMs)
         assertEquals(Reuse.NO, raw.timings.reused)
     }
 
@@ -78,5 +83,29 @@ class UrlConnectionProbeTest {
         assertNotNull(raw.error)
         assertNull(raw.httpCode)
         assertEquals(Reuse.UNKNOWN, raw.timings.reused)
+    }
+
+    @Test fun failedHandshakeIsAnErrorAndDoesNotWaitForTheHandshake() = runBlocking {
+        https.close()
+        https = HttpsTestServer { MockResponse() }
+        // the handshake policy is read from peek(), not from the dispatched response
+        https.server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse()
+            override fun peek(): MockResponse = MockResponse().setSocketPolicy(SocketPolicy.FAIL_HANDSHAKE)
+        }
+        val raw = probe().run(https.url(), ConnMode.FRESH)
+        assertNotNull(raw.error)
+        assertNull(raw.httpCode)
+        assertTrue("totalMs=${raw.timings.totalMs}", raw.timings.totalMs < 1000)
+    }
+
+    @Test fun failedRunWithoutASocketReportsNoSocketClass() = runBlocking {
+        val p = probe()
+        assertNotNull(p.run(https.url(), ConnMode.WARM).socketClass)
+        val closedPort = ServerSocket(0).use { it.localPort }
+        val raw = p.run("https://localhost:$closedPort/", ConnMode.WARM)
+        // on the JVM an unconnected SSL socket is created before connecting, so only the error is asserted here
+        assertNotNull(raw.error)
+        assertNull(p.run("not a url", ConnMode.WARM).socketClass)
     }
 }

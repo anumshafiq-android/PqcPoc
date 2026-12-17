@@ -11,30 +11,40 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URL
+import java.security.Security
+import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLContext
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocketFactory
 
 /**
- * Android's built-in HttpsURLConnection with its default trust manager and hostname verifier. Sockets come from
- * the default SSLSocketFactory through a [RecordingSocketFactory]. FRESH uses a new factory and disconnects
- * afterwards, so every FRESH run opens a new connection; WARM keeps one factory and leaves the connection pooled.
+ * Android's built-in HttpsURLConnection with the platform's default trust manager and the default hostname verifier.
+ * The probe is pinned to the phone's own TLS provider (AndroidOpenSSL) by name, like [PlatformTlsPin]: once Play
+ * services' provider is installed app-wide the default SSLSocketFactory can come from it, and the result would be
+ * labelled as the platform's TLS while it ran on another stack. Without that provider (JVM unit tests) it falls back
+ * to the default factory. Sockets go through a [RecordingSocketFactory]. FRESH uses a new recording factory and
+ * disconnects afterwards, so every FRESH run opens a new connection; WARM keeps one factory per host:port and leaves
+ * the connection pooled.
  * With [requestPqc], the request runs with jdk.tls.namedGroups=X25519MLKEM768,X25519.
  */
 class UrlConnectionProbe(
     private val requestPqc: Boolean,
-    private val baseFactory: () -> SSLSocketFactory = { HttpsURLConnection.getDefaultSSLSocketFactory() },
+    baseFactory: () -> SSLSocketFactory = ::pinnedPlatformFactory,
 ) : TlsProbe {
     override val library = if (requestPqc) Library.URLCONNECTION_PQC else Library.URLCONNECTION
     override val libraryVersion = "built-in"
 
-    private val warmFactory: RecordingSocketFactory by lazy { RecordingSocketFactory(baseFactory()) }
+    private val base: SSLSocketFactory by lazy(baseFactory)
+    private val warmFactories = ConcurrentHashMap<String, RecordingSocketFactory>()
 
     override suspend fun run(url: String, mode: ConnMode): RawOutcome = withContext(Dispatchers.IO) {
         val start = System.nanoTime()
         var factory: RecordingSocketFactory? = null
         var createdBefore = 0
         try {
-            val f = if (mode == ConnMode.FRESH) RecordingSocketFactory(baseFactory()) else warmFactory
+            val u = URL(url)
+            val f = if (mode == ConnMode.FRESH) RecordingSocketFactory(base)
+            else warmFactories.getOrPut("${u.host}:${u.port.takeIf { it >= 0 } ?: u.defaultPort}") { RecordingSocketFactory(base) }
             factory = f
             createdBefore = f.createdCount()
             val reply = if (requestPqc) withNamedGroups(PQC_NAMED_GROUPS) { get(url, f, mode) } else get(url, f, mode)
@@ -73,20 +83,29 @@ class UrlConnectionProbe(
 
     private fun outcome(reply: HttpReply?, error: Throwable?, factory: RecordingSocketFactory?, createdBefore: Int, start: Long): RawOutcome {
         val opened = factory != null && factory.createdCount() > createdBefore
-        val recorded = factory?.last
+        val recorded = if (opened || reply != null) factory?.last else null
         val reused = when {
             opened -> Reuse.NO
             reply != null -> Reuse.YES
             else -> Reuse.UNKNOWN
         }
-        val handshakeMs = if (opened) recorded?.handshakeMs(1_000) else null
         val totalMs = (System.nanoTime() - start) / 1_000_000
+        // Only a successful run waits for the handshake listener; a failed one must not add a second.
+        val handshakeMs = if (opened) recorded?.handshakeMs(if (error == null) 1_000 else 0) else null
         return RawOutcome(
             reply?.code, reply?.protocol, reply?.body, reply?.tlsVersion, reply?.cipherSuite,
             Timings(handshakeMs, totalMs, reused), error,
             tlsProvider = TlsProviders.platformLabel(),
             socketClass = recorded?.socket?.javaClass?.name,
         )
+    }
+
+    private companion object {
+        fun pinnedPlatformFactory(): SSLSocketFactory =
+            Security.getProvider(PlatformTlsPin.ANDROID_OPENSSL)?.let { p ->
+                SSLContext.getInstance("TLS", p)
+                    .apply { init(null, arrayOf(TlsProviders.platformDefaultTrustManager()), null) }.socketFactory
+            } ?: HttpsURLConnection.getDefaultSSLSocketFactory()
     }
 
     private fun readCapped(input: InputStream): String {

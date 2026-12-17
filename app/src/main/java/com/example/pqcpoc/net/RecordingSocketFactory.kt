@@ -20,7 +20,10 @@ class RecordingSocketFactory(private val delegate: SSLSocketFactory) : SSLSocket
 
         internal fun handshakeDone() { endedAt = System.nanoTime(); done.countDown() }
 
-        /** Handshake time from socket creation; the listener may fire on another thread, so wait up to [waitMs]. */
+        /**
+         * Handshake time, measured from socket creation. On Android the built-in client creates the TLS socket by
+         * layering it over an already-connected TCP socket, so this is close to the pure TLS handshake; on the JVM it
+         * also includes the TCP connect. The listener may fire on another thread, so wait up to [waitMs]. */
         fun handshakeMs(waitMs: Long): Long? =
             if (done.await(waitMs, TimeUnit.MILLISECONDS)) (endedAt - createdAt) / 1_000_000 else null
     }
