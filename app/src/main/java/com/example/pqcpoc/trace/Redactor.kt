@@ -11,7 +11,7 @@ object Redactor {
         ?.map { it.trimEnd('\r') }
         ?.filter { it.isNotEmpty() }
         ?.joinToString("\n") { line ->
-            val key = line.substringBefore('=', missingDelimiterValue = "").trim()
+            val key = line.substringBefore('=', missingDelimiterValue = "").trim().lowercase()
             if (key in REDACTED_KEYS) "$key=[REDACTED]" else line
         }
 }
@@ -20,6 +20,7 @@ object Redactor {
 class NetworkLabeler {
     private val wifiIds = mutableMapOf<String, Int>()
 
+    @Synchronized
     fun label(n: NetworkSnapshot, includeName: Boolean): String {
         val base = when (n.type) {
             NetworkType.WIFI -> when {
