@@ -47,9 +47,9 @@ abstract class OkHttpBasedProbe(private val baseClient: OkHttpClient) : TlsProbe
     override suspend fun run(url: String, mode: ConnMode): RawOutcome = withContext(Dispatchers.IO) {
         if (mode == ConnMode.FRESH) baseClient.connectionPool.evictAll()
         val listener = TimingEventListener(::localGroup)
-        // newBuilder() shares the connection pool, so WARM reuse works across runs.
-        val client = customize(baseClient.newBuilder()).eventListener(listener).build()
         try {
+            // newBuilder() shares the connection pool, so WARM reuse works across runs.
+            val client = customize(baseClient.newBuilder()).eventListener(listener).build()
             val reply = execute(client, url)
             RawOutcome(
                 reply.code, reply.protocol, reply.body, reply.tlsVersion, reply.cipherSuite, listener.timings(), null,

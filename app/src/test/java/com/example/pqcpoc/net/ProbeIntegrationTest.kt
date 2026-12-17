@@ -131,4 +131,16 @@ class ProbeIntegrationTest {
         assertEquals(Reuse.YES, warm.timings.reused)
         assertEquals("TEST-GROUP", warm.kexLocal)
     }
+
+    @Test fun clientBuildFailureIsReportedAsAnErrorNotThrown() = runBlocking {
+        val probe = object : OkHttpBasedProbe(HttpClientFactory.create()) {
+            override val library = Library.CONSCRYPT
+            override val libraryVersion = "test"
+            override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = throw IllegalStateException("boom")
+            override suspend fun execute(client: OkHttpClient, url: String) = executeGet(client, url)
+        }
+        val raw = probe.run(url(), ConnMode.FRESH)
+        assertNotNull(raw.error)
+        assertTrue(raw.error is IllegalStateException)
+    }
 }
