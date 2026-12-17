@@ -240,7 +240,7 @@ class TablesTest {
                 socketClass = "com.google.android.gms.org.conscrypt.Java8EngineSocket"),
         )
         val h = Tables.history(rows, sampleDevice()) { "w" }.headerLines
-        assertTrue(h.toString(), h.contains("Play services TLS (OkHttp + Play services TLS rows): GmsCore_OpenSSL 1.0 (Play services 25.0.0)"))
+        assertTrue(h.toString(), h.contains("Play services TLS (both Play services options): GmsCore_OpenSSL 1.0 (Play services 25.0.0)"))
         assertTrue(h.toString(), h.contains(
             "TLS sockets: OkHttp = com.android.org.conscrypt.Java8EngineSocket; " +
                 "OkHttp + Play services TLS = com.google.android.gms.org.conscrypt.Java8EngineSocket; " +

@@ -12,14 +12,14 @@ import javax.net.ssl.SSLSocketFactory
  * When the provider is not registered (JVM unit tests) the builder is left unchanged.
  */
 class PlatformTlsPin(private val lookup: () -> Provider? = { Security.getProvider(ANDROID_OPENSSL) }) {
-    private val trust by lazy { TlsProviders.platformDefaultTrustManager() }
+    private val trust = TlsProviders.platformDefaultTrustManager()
 
     // One factory for every pinned run: OkHttp's Address equality compares it, so WARM runs can reuse connections.
     private val factory: SSLSocketFactory? by lazy {
         lookup()?.let { p -> SSLContext.getInstance("TLS", p).apply { init(null, arrayOf(trust), null) }.socketFactory }
     }
 
-    fun apply(builder: OkHttpClient.Builder): OkHttpClient.Builder =
+    fun applyTo(builder: OkHttpClient.Builder): OkHttpClient.Builder =
         factory?.let { builder.sslSocketFactory(it, trust) } ?: builder
 
     companion object {

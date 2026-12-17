@@ -31,6 +31,8 @@ object PlayServicesTls {
             throw PlayServicesTlsUnavailable("Google Play services needs an update or is disabled (code ${e.connectionStatusCode})", e)
         } catch (e: GooglePlayServicesNotAvailableException) {
             throw PlayServicesTlsUnavailable("Google Play services is not available (code ${e.errorCode})", e)
+        } catch (e: RuntimeException) {
+            throw PlayServicesTlsUnavailable("ProviderInstaller failed: ${e.javaClass.simpleName}", e)
         }
         return Security.getProvider(PROVIDER_NAME)
             ?: throw PlayServicesTlsUnavailable("$PROVIDER_NAME provider not found after install")

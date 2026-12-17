@@ -22,7 +22,7 @@ class RetrofitProbe(baseClient: OkHttpClient) : OkHttpBasedProbe(baseClient) {
     override val library = Library.RETROFIT
     override val libraryVersion = "${BuildConfig.RETROFIT_VERSION} (OkHttp ${OkHttp.VERSION})"
 
-    override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = PlatformTlsPin.shared.apply(builder)
+    override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = PlatformTlsPin.shared.applyTo(builder)
 
     override suspend fun execute(client: OkHttpClient, url: String): HttpReply {
         val baseUrl = url.toHttpUrl().resolve("/")!!

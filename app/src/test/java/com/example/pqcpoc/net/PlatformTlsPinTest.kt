@@ -13,13 +13,13 @@ class PlatformTlsPinTest {
     @Test fun pinnedClientsShareOneSocketFactorySoWarmRunsCanReuse() {
         assertNotNull(sunJsse)
         val pin = PlatformTlsPin { sunJsse }
-        val a = pin.apply(OkHttpClient.Builder()).build()
-        val b = pin.apply(OkHttpClient.Builder()).build()
+        val a = pin.applyTo(OkHttpClient.Builder()).build()
+        val b = pin.applyTo(OkHttpClient.Builder()).build()
         assertSame(a.sslSocketFactory, b.sslSocketFactory)
     }
 
     @Test fun withoutTheProviderTheBuilderIsLeftUnchanged() {
         val builder = OkHttpClient.Builder()
-        assertSame(builder, PlatformTlsPin { null }.apply(builder))
+        assertSame(builder, PlatformTlsPin { null }.applyTo(builder))
     }
 }

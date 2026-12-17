@@ -83,6 +83,8 @@ dependencies {
     testImplementation(libs.junit)
     "testOkhttp4Implementation"("com.squareup.okhttp3:mockwebserver:$okhttp4Version") // PQC
     "testOkhttp5Implementation"("com.squareup.okhttp3:mockwebserver:$okhttp5Version") // PQC
+    "testOkhttp4Implementation"("com.squareup.okhttp3:okhttp-tls:$okhttp4Version") // PQC: HTTPS mock server
+    "testOkhttp5Implementation"("com.squareup.okhttp3:okhttp-tls:$okhttp5Version") // PQC: HTTPS mock server
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -6,6 +6,7 @@ import okhttp3.OkHttpClient
 import java.security.Provider
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.X509TrustManager
 
 /**
  * OkHttp over Google Play services' Conscrypt. The provider comes from [providerSource] (the app passes
@@ -18,9 +19,9 @@ class PlayServicesProbe(
     baseClient: OkHttpClient,
     private val requestPqc: Boolean,
     private val playServicesVersion: String?,
+    private val trust: X509TrustManager = TlsProviders.platformDefaultTrustManager(),
     providerSource: () -> Provider,
 ) : OkHttpBasedProbe(baseClient) {
-    private val trust = TlsProviders.platformDefaultTrustManager()
     private val provider = lazy(providerSource) // a failed install is retried on the next run
 
     // One factory per probe so WARM runs reuse connections (OkHttp's Address equality compares it).
@@ -29,12 +30,12 @@ class PlayServicesProbe(
     }
 
     override val library = if (requestPqc) Library.PLAY_SERVICES_PQC else Library.PLAY_SERVICES
-    override val libraryVersion = "${OkHttp.VERSION} + Play services ${playServicesVersion ?: "unknown"}"
+    override val libraryVersion = "${OkHttp.VERSION} + Play services ${playServicesVersion ?: "unavailable"}"
 
     @Suppress("DEPRECATION") // Provider.getVersion(); getVersionStr() needs API 33
     override val tlsProviderLabel: String?
         get() = if (provider.isInitialized()) {
-            provider.value.let { "${it.name} ${it.version} (Play services ${playServicesVersion ?: "unknown"})" }
+            provider.value.let { "${it.name} ${it.version} (Play services ${playServicesVersion ?: "unavailable"})" }
         } else "${PlayServicesTls.PROVIDER_NAME} (unavailable)"
 
     override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder =

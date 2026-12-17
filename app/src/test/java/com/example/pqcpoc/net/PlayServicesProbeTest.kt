@@ -4,6 +4,8 @@ import com.example.pqcpoc.model.ConnMode
 import com.example.pqcpoc.model.Library
 import com.example.pqcpoc.model.Reuse
 import kotlinx.coroutines.runBlocking
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -15,6 +17,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.security.Security
+import javax.net.ssl.X509TrustManager
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The JVM has no Play services: SunJSSE stands in for GmsCore_OpenSSL, and the mock server is plain HTTP. */
 class PlayServicesProbeTest {
@@ -40,7 +44,7 @@ class PlayServicesProbeTest {
     private fun url() = server.url("/cdn-cgi/trace").toString()
 
     private fun probe(requestPqc: Boolean, source: () -> java.security.Provider = { sunJsse }) =
-        PlayServicesProbe(HttpClientFactory.create(), requestPqc, "25.0.0", source)
+        PlayServicesProbe(HttpClientFactory.create(), requestPqc, "25.0.0", providerSource = source)
 
     @Test fun libraryAndLabelsNameThePlayServicesProvider() = runBlocking {
         val p = probe(requestPqc = false)
@@ -80,5 +84,59 @@ class PlayServicesProbeTest {
         assertTrue(raw.error is PlayServicesTlsUnavailable)
         assertEquals("GmsCore_OpenSSL (unavailable)", raw.tlsProvider)
         assertNull(raw.httpCode)
+    }
+
+    @Test fun failedInstallIsRetriedOnTheNextRun() = runBlocking {
+        val calls = AtomicInteger()
+        val p = probe(requestPqc = false) {
+            if (calls.getAndIncrement() == 0) throw PlayServicesTlsUnavailable("not yet") else sunJsse
+        }
+        assertTrue(p.run(url(), ConnMode.FRESH).error is PlayServicesTlsUnavailable)
+        val second = p.run(url(), ConnMode.FRESH)
+        assertNull(second.error)
+        assertTrue(second.tlsProvider, second.tlsProvider!!.startsWith("SunJSSE "))
+    }
+
+    // --- HTTPS: exercises the cached SSLSocketFactory, which plain HTTP never does ---
+
+    private fun httpsServer(): Pair<MockWebServer, X509TrustManager> {
+        val root = HeldCertificate.Builder().certificateAuthority(0).build()
+        val leaf = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").signedBy(root).build()
+        val serverCerts = HandshakeCertificates.Builder().heldCertificate(leaf, root.certificate).build()
+        val trust = HandshakeCertificates.Builder().addTrustedCertificate(root.certificate).build().trustManager
+        val https = MockWebServer()
+        https.useHttps(serverCerts.sslSocketFactory(), false)
+        https.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setBody(trace)
+        }
+        https.start()
+        return https to trust
+    }
+
+    private fun httpsUrl(s: MockWebServer) = s.url("/cdn-cgi/trace").newBuilder().host("localhost").build().toString()
+
+    @Test fun httpsWarmRunReusesTheCachedFactoryConnection() = runBlocking {
+        val (https, trust) = httpsServer()
+        try {
+            val p = PlayServicesProbe(HttpClientFactory.create(), false, "25.0.0", trust) { sunJsse }
+            val first = p.run(httpsUrl(https), ConnMode.FRESH)
+            val second = p.run(httpsUrl(https), ConnMode.WARM)
+            assertNull(first.error)
+            assertNull(second.error)
+            assertEquals(Reuse.YES, second.timings.reused)
+        } finally { https.shutdown() }
+    }
+
+    @Test fun pqcAndDefaultProbesDoNotShareConnections() = runBlocking {
+        val (https, trust) = httpsServer()
+        try {
+            val base = HttpClientFactory.create()
+            val default = PlayServicesProbe(base, false, "25.0.0", trust) { sunJsse }
+            val pqc = PlayServicesProbe(base, true, "25.0.0", trust) { sunJsse }
+            assertNull(default.run(httpsUrl(https), ConnMode.FRESH).error)
+            val raw = pqc.run(httpsUrl(https), ConnMode.WARM)
+            assertNull(raw.error)
+            assertEquals(Reuse.NO, raw.timings.reused)
+        } finally { https.shutdown() }
     }
 }

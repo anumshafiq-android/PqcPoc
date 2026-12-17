@@ -12,6 +12,7 @@ import com.example.pqcpoc.model.*
 import com.example.pqcpoc.net.ConscryptProbe
 import com.example.pqcpoc.net.HttpClientFactory
 import com.example.pqcpoc.net.OkHttpProbe
+import com.example.pqcpoc.net.PlatformTlsPin
 import com.example.pqcpoc.net.PlayServicesProbe
 import com.example.pqcpoc.net.PlayServicesTls
 import com.example.pqcpoc.net.RetrofitProbe
@@ -80,6 +81,7 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     private var lastProbeKey: String? = null
 
     init {
+        PlatformTlsPin.shared // built before any Play services run, so its trust manager comes from the platform provider
         networkInfo.start()
         viewModelScope.launch { networkInfo.snapshot.collect { snap -> _state.update { it.copy(network = snap) } } }
     }

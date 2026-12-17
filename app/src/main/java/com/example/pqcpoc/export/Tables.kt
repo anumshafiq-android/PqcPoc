@@ -103,7 +103,7 @@ object Tables {
                 results.filter { it.library == Library.PLAY_SERVICES || it.library == Library.PLAY_SERVICES_PQC }
                     .mapNotNull { it.tlsProvider }.distinct()
                     .takeIf { it.isNotEmpty() }
-                    ?.let { add("Play services TLS (${Library.PLAY_SERVICES.label} rows): ${it.joinToString(", ")}") }
+                    ?.let { add("Play services TLS (both Play services options): ${it.joinToString(", ")}") }
                 results.mapNotNull { r -> r.socketClass?.let { r.library.label to it } }.distinct()
                     .takeIf { it.isNotEmpty() }
                     ?.let { pairs -> add("TLS sockets: " + pairs.joinToString("; ") { "${it.first} = ${it.second}" }) }

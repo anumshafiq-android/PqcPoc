@@ -23,7 +23,7 @@ class OkHttpProbe(baseClient: OkHttpClient) : OkHttpBasedProbe(baseClient) {
     override val library = Library.OKHTTP
     override val libraryVersion = OkHttp.VERSION
 
-    override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = PlatformTlsPin.shared.apply(builder)
+    override fun customize(builder: OkHttpClient.Builder): OkHttpClient.Builder = PlatformTlsPin.shared.applyTo(builder)
 
     override suspend fun execute(client: OkHttpClient, url: String): HttpReply = executeGet(client, url)
 }
