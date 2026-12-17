@@ -1,5 +1,6 @@
 package com.example.pqcpoc.export
 
+import com.example.pqcpoc.model.Library
 import com.example.pqcpoc.model.Status
 import com.example.pqcpoc.sampleDevice
 import com.example.pqcpoc.sampleResult
@@ -173,5 +174,38 @@ class TablesTest {
     @Test fun csvCarriesTitleHeaderAndFooterAsComments() {
         val t = Table("Title", listOf("h1", "h2"), listOf("a"), listOf(TableRow(listOf("x"))), null, listOf("f1"))
         assertEquals("# Title\n# h1\n# h2\na\nx\n# f1\n", t.toCsv())
+    }
+
+    @Test fun tlsProviderRowUsesTheResultsProvider() {
+        val conscrypt = Tables.result(sampleResult(tlsProvider = "Conscrypt 2.10.0 (bundled)"), sampleDevice(), "x")
+        assertEquals("Conscrypt 2.10.0 (bundled)", value(conscrypt, "TLS provider"))
+        val legacy = Tables.result(sampleResult(), sampleDevice(), "x") // results saved before this field existed
+        assertEquals(sampleDevice().tlsProvider, value(legacy, "TLS provider"))
+    }
+
+    @Test fun keyExchangeShowsLocalGroupAndFlagsADifference() {
+        val same = Tables.result(sampleResult(kexLocal = "X25519MLKEM768"), sampleDevice(), "x")
+        assertEquals("X25519MLKEM768 (local: X25519MLKEM768)", value(same, "Key exchange group"))
+        val differs = Tables.result(
+            sampleResult(status = Status.CLASSICAL, kex = "X25519", kexLocal = "X25519MLKEM768"), sampleDevice(), "x",
+        )
+        assertEquals("X25519 (local: X25519MLKEM768 — differs)", value(differs, "Key exchange group"))
+        val noTrace = Tables.result(sampleResult(status = Status.UNVERIFIED, kex = null, kexLocal = "X25519MLKEM768"), sampleDevice(), "x")
+        assertEquals("Unavailable (local: X25519MLKEM768)", value(noTrace, "Key exchange group"))
+        val platform = Tables.result(sampleResult(), sampleDevice(), "x")
+        assertEquals("X25519MLKEM768", value(platform, "Key exchange group"))
+    }
+
+    @Test fun historyNamesBundledTlsOnlyWhenAConscryptRunIsPresent() {
+        val plain = Tables.history(listOf(sampleResult()), sampleDevice()) { "n" }
+        assertFalse(plain.headerLines.any { it.startsWith("Bundled TLS") })
+        val mixed = Tables.history(
+            listOf(
+                sampleResult(),
+                sampleResult(runId = 2, library = Library.CONSCRYPT, tlsProvider = "Conscrypt 2.10.0 (bundled)"),
+            ),
+            sampleDevice(),
+        ) { "n" }
+        assertTrue(mixed.headerLines.contains("Bundled TLS (OkHttp + Conscrypt rows): Conscrypt 2.10.0 (bundled)"))
     }
 }

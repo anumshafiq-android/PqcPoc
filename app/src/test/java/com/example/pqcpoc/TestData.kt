@@ -23,6 +23,8 @@ fun sampleResult(
     changed: Boolean = false,
     errorMessage: String? = null,
     url: String = "https://www.cloudflare.com/cdn-cgi/trace",
+    tlsProvider: String? = null,
+    kexLocal: String? = null,
 ) = ProbeResult(
     runId = runId,
     timestampUtcMillis = 0L,
@@ -44,4 +46,6 @@ fun sampleResult(
     errorMessage = errorMessage,
     rawTraceRedacted = if (status == Status.FAILED) null else "ip=[REDACTED]\ntls=TLSv1.3\nkex=$kex",
     networkChangedDuringBatch = changed,
+    tlsProvider = tlsProvider,
+    kexLocal = kexLocal,
 )

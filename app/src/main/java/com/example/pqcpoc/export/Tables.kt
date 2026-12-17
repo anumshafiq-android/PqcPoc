@@ -1,6 +1,7 @@
 package com.example.pqcpoc.export
 
 import com.example.pqcpoc.model.DeviceInfo
+import com.example.pqcpoc.model.Library
 import com.example.pqcpoc.model.NetworkSnapshot
 import com.example.pqcpoc.model.ProbeResult
 import com.example.pqcpoc.model.Status
@@ -32,13 +33,13 @@ object Tables {
             "Timestamp / Run" to "${dateTime.format(Instant.ofEpochMilli(r.timestampUtcMillis))} / Run #${r.runId}",
             "Device / OS" to device.deviceLine,
             "Networking / Endpoint" to "${r.library.label} ${r.libraryVersion} / ${displayUrl(r.url)}",
-            "TLS provider" to device.tlsProvider,
+            "TLS provider" to (r.tlsProvider ?: device.tlsProvider),
             "Connection mode" to r.mode.name,
             "Network / Wi-Fi name" to net,
             "Connection status / HTTP" to connection,
             "TLS version" to if (r.tlsVersionTrace == null && r.tlsVersionLocal == null) NA
                 else "${r.tlsVersionTrace ?: NA} (local: ${r.tlsVersionLocal ?: NA})",
-            "Key exchange group" to (r.kex ?: NA),
+            "Key exchange group" to keyExchangeText(r),
             "Cipher suite" to (r.cipherSuite ?: NA),
             "Certificate validation" to certificateText(r),
             "Handshake / total request" to "${r.timings.handshakeMs?.let { "$it ms" } ?: NA} / ${r.timings.totalMs} ms",
@@ -95,6 +96,9 @@ object Tables {
                 add("Device: ${device.deviceLine}")
                 add("TLS provider: ${device.tlsProvider}")
                 add("OkHttp ${device.okHttpVersion} / Retrofit ${device.retrofitVersion}")
+                results.firstOrNull { it.library == Library.CONSCRYPT }?.let {
+                    add("Bundled TLS (${Library.CONSCRYPT.label} rows): ${it.tlsProvider ?: NA}")
+                }
                 if (results.isNotEmpty()) {
                     val hosts = results.map { it.url.toHttpUrlOrNull()?.host ?: it.url }.toSet()
                     add(if (hosts.size == 1) "Endpoint: ${displayUrl(results.first().url)}" else "Endpoint: multiple — see per-run result files")
@@ -105,6 +109,13 @@ object Tables {
             statusColumn = 6,
             footerLines = footer,
         )
+    }
+
+    /** Cloudflare's kex, plus the phone-side group when the TLS stack reports one. Status never depends on the local value. */
+    private fun keyExchangeText(r: ProbeResult): String {
+        val local = r.kexLocal ?: return r.kex ?: NA
+        val differs = r.kex != null && r.kex != local
+        return "${r.kex ?: NA} (local: $local${if (differs) " — differs" else ""})"
     }
 
     private fun certificateText(r: ProbeResult) = when {
