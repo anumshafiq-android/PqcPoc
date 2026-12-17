@@ -1,0 +1,43 @@
+# PQC Handshake History
+# Device: samsung SM-A145F / Android 15 (API 35)
+# TLS provider: AndroidOpenSSL - Android's OpenSSL-backed security provider
+# OkHttp 4.12.0 / Retrofit 3.0.0
+# Endpoint: https://www.cloudflare.com/cdn-cgi/trace
+#,Time (UTC),Library,Mode,TLS,kex,Status,Handshake ms,Total ms,Reused,Network
+1,12:52:38,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,144,320,No,Wi-Fi #1
+2,12:53:17,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,38,Yes,Wi-Fi #1
+3,12:53:17,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,27,Yes,Wi-Fi #1
+4,12:53:18,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,40,Yes,Wi-Fi #1
+5,12:53:18,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,38,Yes,Wi-Fi #1
+6,12:53:18,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,69,Yes,Wi-Fi #1
+7,12:53:19,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,37,Yes,Wi-Fi #1
+8,12:53:19,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,35,Yes,Wi-Fi #1
+9,12:53:20,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,174,Yes,Wi-Fi #1
+10,12:53:20,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,27,Yes,Wi-Fi #1
+11,12:53:20,Retrofit,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,45,Yes,Wi-Fi #1
+12,12:53:42,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,22,Yes,Wi-Fi #1
+13,12:53:43,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,49,Yes,Wi-Fi #1
+14,12:53:43,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,32,Yes,Wi-Fi #1
+15,12:53:43,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,36,Yes,Wi-Fi #1
+16,12:53:44,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,50,Yes,Wi-Fi #1
+17,12:53:44,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,60,Yes,Wi-Fi #1
+18,12:53:44,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,24,Yes,Wi-Fi #1
+19,12:53:45,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,23,Yes,Wi-Fi #1
+20,12:53:45,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,42,Yes,Wi-Fi #1
+21,12:53:46,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,53,Yes,Wi-Fi #1
+22,12:54:44,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,26,181,No,Wi-Fi #2
+23,12:55:05,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,32,Yes,Wi-Fi #2
+24,12:55:05,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,26,Yes,Wi-Fi #2
+25,12:55:06,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,31,Yes,Wi-Fi #2
+26,12:55:06,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,32,Yes,Wi-Fi #2
+27,12:55:06,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,30,Yes,Wi-Fi #2
+28,12:55:07,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,38,Yes,Wi-Fi #2
+29,12:55:07,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,22,Yes,Wi-Fi #2
+30,12:55:07,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,28,Yes,Wi-Fi #2
+31,12:55:08,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,23,Yes,Wi-Fi #2
+32,12:55:08,OkHttp,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,19,Yes,Wi-Fi #2
+# Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):
+# Retrofit FRESH | Wi-Fi #1 | n=1 ok=1/1 | avg=320.0 ms | median=320.0 ms | kex=X25519
+# Retrofit WARM | Wi-Fi #1 | n=10 ok=10/10 | avg=53.0 ms | median=38.0 ms | kex=X25519
+# OkHttp WARM | Wi-Fi #1 | n=10 ok=10/10 | avg=39.1 ms | median=39.0 ms | kex=X25519
+# OkHttp WARM | Wi-Fi #2 | n=11 ok=11/11 | avg=42.0 ms | median=30.0 ms | kex=X25519

@@ -64,7 +64,7 @@ Single module, package `pqcpoc`.
 | `NetworkInfoProvider` | Network type (Wi-Fi / mobile / other); Wi-Fi name (SSID) or carrier name; VPN detection (`NetworkCapabilities.TRANSPORT_VPN`); system proxy detection (`ConnectivityManager.getDefaultProxy()`); emits changes live |
 | `TlsProbe` (interface) | `suspend fun run(url: String, mode: ConnMode): ProbeResult`; `ConnMode = FRESH \| WARM` |
 | `OkHttpProbe` | Plain `OkHttpClient` GET |
-| `RetrofitProbe` | `@GET suspend fun trace(@Url url: String): Response<String>` with `ScalarsConverterFactory` (`@Url` so the editable URL field works), built on the same OkHttp client configuration |
+| `RetrofitProbe` | `@Streaming @GET suspend fun trace(@Url url: String): Response<ResponseBody>`; the body is read capped at 64 KiB (`@Url` so the editable URL field works), built on the same OkHttp client configuration |
 | `TimingEventListener` | OkHttp `EventListener` recording `callStart`, `dnsStart/End`, `connectStart`, `secureConnectStart/End`, `connectionAcquired`, `callEnd`, `callFailed` |
 | `TraceParser` | Plain-text `key=value` lines → `Map<String, String>` |
 | `KexClassifier` | Maps parsed trace / exception → `Status` (see §5) |

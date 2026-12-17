@@ -1,0 +1,37 @@
+PQC Handshake Evidence - OkHttp + Play services TLS, PQC requested WARM
+
+Field                     | Value
+--------------------------+-----------------------------------------------------------------------------------------------------------------------------------------
+Timestamp / Run           | 2026-12-17 15:37:39 UTC / Run #43
+Device / OS               | samsung SM-A175F / Android 17 (API 37)
+Networking / Endpoint     | OkHttp + Play services TLS, PQC requested 4.12.0 + Play services 26.48.32 (260400-1038320082) / https://www.cloudflare.com/cdn-cgi/trace
+TLS provider              | GmsCore_OpenSSL 1.0 (Play services 26.48.32 (260400-1038320082))
+TLS socket                | com.android.org.conscrypt.Java8EngineSocket
+Connection mode           | WARM
+Network / Wi-Fi name      | Wi-Fi (name unavailable)
+Connection status / HTTP  | Connected / HTTP 200 http/2
+TLS version               | TLSv1.3 (local: TLSv1.3)
+Key exchange group        | X25519MLKEM768
+Cipher suite              | TLS_AES_128_GCM_SHA256
+Certificate validation    | Passed (default, not modified)
+Handshake / total request | Unavailable / 40 ms
+Session reused            | Yes
+Verification source       | Trace response from www.cloudflare.com: tls, kex
+Status                    | Hybrid PQC negotiated
+Raw trace (redacted)      | fl=651f15
+                          | h=www.cloudflare.com
+                          | ip=[REDACTED]
+                          | ts=1797521859.000
+                          | visit_scheme=https
+                          | uag=[REDACTED]
+                          | colo=ISB
+                          | sliver=none
+                          | http=http/2
+                          | loc=[REDACTED]
+                          | tls=TLSv1.3
+                          | sni=plaintext
+                          | warp=off
+                          | gateway=off
+                          | rbi=off
+                          | bext=off
+                          | kex=X25519MLKEM768

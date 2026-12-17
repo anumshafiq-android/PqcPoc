@@ -1,0 +1,31 @@
+# PQC Handshake History
+# Device: samsung SM-A175F / Android 17 (API 37)
+# TLS provider: AndroidOpenSSL - Android's OpenSSL-backed security provider
+# OkHttp 5.1.0 / Retrofit 3.0.0
+# Endpoint: https://www.cloudflare.com/cdn-cgi/trace
+#,Time (UTC),Library,Mode,TLS,kex,Status,Handshake ms,Total ms,Reused,Network
+1,13:04:17,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,43,152,No,Wi-Fi (name unavailable)
+2,13:04:19,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,11,43,No,Wi-Fi (name unavailable)
+3,13:04:19,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,8,51,No,Wi-Fi (name unavailable)
+4,13:04:19,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,11,37,No,Wi-Fi (name unavailable)
+5,13:04:19,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,9,59,No,Wi-Fi (name unavailable)
+6,13:04:19,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,10,47,No,Wi-Fi (name unavailable)
+7,13:04:20,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,8,59,No,Wi-Fi (name unavailable)
+8,13:04:20,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,16,57,No,Wi-Fi (name unavailable)
+9,13:04:20,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,8,41,No,Wi-Fi (name unavailable)
+10,13:04:20,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,9,55,No,Wi-Fi (name unavailable)
+11,13:04:20,OkHttp,FRESH,TLSv1.3,X25519,Classical fallback,11,54,No,Wi-Fi (name unavailable)
+12,13:04:24,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,14,69,No,Wi-Fi (name unavailable)
+13,13:04:25,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,12,50,No,Wi-Fi (name unavailable)
+14,13:04:25,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,15,54,No,Wi-Fi (name unavailable)
+15,13:04:25,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,9,43,No,Wi-Fi (name unavailable)
+16,13:04:25,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,10,50,No,Wi-Fi (name unavailable)
+17,13:04:25,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,13,47,No,Wi-Fi (name unavailable)
+18,13:04:25,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,16,58,No,Wi-Fi (name unavailable)
+19,13:04:26,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,17,103,No,Wi-Fi (name unavailable)
+20,13:04:26,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,16,108,No,Wi-Fi (name unavailable)
+21,13:04:26,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,48,145,No,Wi-Fi (name unavailable)
+22,13:04:26,Retrofit,FRESH,TLSv1.3,X25519,Classical fallback,51,149,No,Wi-Fi (name unavailable)
+# Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):
+# OkHttp FRESH | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=59.5 ms | median=54.0 ms | kex=X25519
+# Retrofit FRESH | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=79.6 ms | median=58.0 ms | kex=X25519

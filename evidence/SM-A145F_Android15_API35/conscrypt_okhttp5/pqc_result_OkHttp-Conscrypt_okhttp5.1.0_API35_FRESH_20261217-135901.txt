@@ -1,0 +1,36 @@
+PQC Handshake Evidence - OkHttp + Conscrypt FRESH
+
+Field                     | Value
+--------------------------+-----------------------------------------------------------------------------
+Timestamp / Run           | 2026-12-17 13:58:56 UTC / Run #11
+Device / OS               | samsung SM-A145F / Android 15 (API 35)
+Networking / Endpoint     | OkHttp + Conscrypt 5.1.0 + 2.10.0 / https://www.cloudflare.com/cdn-cgi/trace
+TLS provider              | Conscrypt 2.10.0 (bundled)
+Connection mode           | FRESH
+Network / Wi-Fi name      | Wi-Fi (name unavailable)
+Connection status / HTTP  | Connected / HTTP 200 http/2
+TLS version               | TLSv1.3 (local: TLSv1.3)
+Key exchange group        | X25519MLKEM768 (local: X25519MLKEM768)
+Cipher suite              | TLS_AES_128_GCM_SHA256
+Certificate validation    | Passed (default, not modified)
+Handshake / total request | 15 ms / 96 ms
+Session reused            | No
+Verification source       | Trace response from www.cloudflare.com: tls, kex
+Status                    | Hybrid PQC negotiated
+Raw trace (redacted)      | fl=651f15
+                          | h=www.cloudflare.com
+                          | ip=[REDACTED]
+                          | ts=1797515938.000
+                          | visit_scheme=https
+                          | uag=[REDACTED]
+                          | colo=ISB
+                          | sliver=none
+                          | http=http/2
+                          | loc=[REDACTED]
+                          | tls=TLSv1.3
+                          | sni=plaintext
+                          | warp=off
+                          | gateway=off
+                          | rbi=off
+                          | bext=off
+                          | kex=X25519MLKEM768

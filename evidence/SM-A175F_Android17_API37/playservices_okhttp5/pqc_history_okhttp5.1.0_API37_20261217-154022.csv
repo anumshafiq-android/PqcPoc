@@ -1,0 +1,57 @@
+# PQC Handshake History
+# Device: samsung SM-A175F / Android 17 (API 37)
+# TLS provider: AndroidOpenSSL - Android's OpenSSL-backed security provider
+# OkHttp 5.1.0 / Retrofit 3.0.0
+# Play services TLS (both Play services options): GmsCore_OpenSSL 1.0 (Play services 26.48.32 (260400-1038320082))
+# TLS sockets: OkHttp + Play services TLS = com.android.org.conscrypt.Java8EngineSocket; OkHttp + Play services TLS, PQC requested = com.android.org.conscrypt.Java8EngineSocket
+# Endpoint: https://www.cloudflare.com/cdn-cgi/trace
+#,Time (UTC),Library,Mode,TLS,kex,Status,Handshake ms,Total ms,Reused,Network
+1,15:39:34,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,68,437,No,Wi-Fi (name unavailable)
+2,15:39:38,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,10,50,No,Wi-Fi (name unavailable)
+3,15:39:38,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,10,46,No,Wi-Fi (name unavailable)
+4,15:39:38,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,9,40,No,Wi-Fi (name unavailable)
+5,15:39:38,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,10,46,No,Wi-Fi (name unavailable)
+6,15:39:38,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,12,50,No,Wi-Fi (name unavailable)
+7,15:39:39,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,12,47,No,Wi-Fi (name unavailable)
+8,15:39:39,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,9,59,No,Wi-Fi (name unavailable)
+9,15:39:39,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,10,41,No,Wi-Fi (name unavailable)
+10,15:39:39,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,10,46,No,Wi-Fi (name unavailable)
+11,15:39:39,OkHttp + Play services TLS,FRESH,TLSv1.3,X25519,Classical fallback,11,46,No,Wi-Fi (name unavailable)
+12,15:39:42,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,17,Yes,Wi-Fi (name unavailable)
+13,15:39:45,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,26,Yes,Wi-Fi (name unavailable)
+14,15:39:45,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,49,Yes,Wi-Fi (name unavailable)
+15,15:39:45,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,21,Yes,Wi-Fi (name unavailable)
+16,15:39:45,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,42,Yes,Wi-Fi (name unavailable)
+17,15:39:46,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,19,Yes,Wi-Fi (name unavailable)
+18,15:39:46,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,19,Yes,Wi-Fi (name unavailable)
+19,15:39:46,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,21,Yes,Wi-Fi (name unavailable)
+20,15:39:46,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,240,Yes,Wi-Fi (name unavailable)
+21,15:39:46,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,32,Yes,Wi-Fi (name unavailable)
+22,15:39:46,OkHttp + Play services TLS,WARM,TLSv1.3,X25519,Classical fallback,Unavailable,26,Yes,Wi-Fi (name unavailable)
+23,15:39:49,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,22,63,No,Wi-Fi (name unavailable)
+24,15:39:53,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,10,49,No,Wi-Fi (name unavailable)
+25,15:39:53,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,10,37,No,Wi-Fi (name unavailable)
+26,15:39:53,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,10,42,No,Wi-Fi (name unavailable)
+27,15:39:53,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,11,46,No,Wi-Fi (name unavailable)
+28,15:39:53,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,11,40,No,Wi-Fi (name unavailable)
+29,15:39:53,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,16,58,No,Wi-Fi (name unavailable)
+30,15:39:54,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,16,53,No,Wi-Fi (name unavailable)
+31,15:39:54,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,12,48,No,Wi-Fi (name unavailable)
+32,15:39:54,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,17,96,No,Wi-Fi (name unavailable)
+33,15:39:54,"OkHttp + Play services TLS, PQC requested",FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,10,60,No,Wi-Fi (name unavailable)
+34,15:39:56,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,44,Yes,Wi-Fi (name unavailable)
+35,15:39:59,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,17,Yes,Wi-Fi (name unavailable)
+36,15:39:59,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,17,Yes,Wi-Fi (name unavailable)
+37,15:39:59,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,26,Yes,Wi-Fi (name unavailable)
+38,15:39:59,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,23,Yes,Wi-Fi (name unavailable)
+39,15:39:59,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,29,Yes,Wi-Fi (name unavailable)
+40,15:39:59,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,40,Yes,Wi-Fi (name unavailable)
+41,15:40:00,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,25,Yes,Wi-Fi (name unavailable)
+42,15:40:00,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,60,Yes,Wi-Fi (name unavailable)
+43,15:40:00,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,30,Yes,Wi-Fi (name unavailable)
+44,15:40:00,"OkHttp + Play services TLS, PQC requested",WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,41,Yes,Wi-Fi (name unavailable)
+# Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):
+# OkHttp + Play services TLS FRESH | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=82.5 ms | median=46.0 ms | kex=X25519
+# OkHttp + Play services TLS WARM | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=46.5 ms | median=26.0 ms | kex=X25519
+# OkHttp + Play services TLS, PQC requested FRESH | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=53.8 ms | median=49.0 ms | kex=X25519MLKEM768
+# OkHttp + Play services TLS, PQC requested WARM | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=32.0 ms | median=29.0 ms | kex=X25519MLKEM768

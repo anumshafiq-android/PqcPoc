@@ -4,6 +4,18 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val okhttp4Version = "4.12.0"
+val okhttp5Version = "5.1.0"
+val retrofitVersion = "3.0.0"
+val conscryptVersion = "2.10.0"
+val playServicesBasementVersion = "18.12.0"
+val cronetEmbeddedVersion = "500.1.0"
+val playServicesCronetVersion = "18.1.1"
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+}
+
 android {
     namespace = "com.example.pqcpoc"
     compileSdk = 35
@@ -15,7 +27,8 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "RETROFIT_VERSION", "\"3.0.0\"") // PQC
+        buildConfigField("String", "RETROFIT_VERSION", "\"$retrofitVersion\"") // PQC
+        buildConfigField("String", "CONSCRYPT_VERSION", "\"$conscryptVersion\"") // PQC
     }
 
     // PQC: one APK per OkHttp major version (TC07), installable side by side
@@ -25,13 +38,11 @@ android {
             dimension = "okhttp"
             applicationIdSuffix = ".okhttp4"
             versionNameSuffix = "-okhttp4"
-            buildConfigField("String", "OKHTTP_VERSION", "\"4.12.0\"")
         }
         create("okhttp5") {
             dimension = "okhttp"
             applicationIdSuffix = ".okhttp5"
             versionNameSuffix = "-okhttp5"
-            buildConfigField("String", "OKHTTP_VERSION", "\"5.1.0\"")
         }
     }
 
@@ -45,7 +56,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions { jvmTarget = "11" }
     buildFeatures {
         compose = true
         buildConfig = true // PQC
@@ -63,15 +73,22 @@ dependencies {
     implementation(libs.androidx.material3)
 
     // PQC
-    "okhttp4Implementation"("com.squareup.okhttp3:okhttp:4.12.0")
-    "okhttp5Implementation"("com.squareup.okhttp3:okhttp:5.1.0")
-    implementation("com.squareup.retrofit2:retrofit:3.0.0")
-    implementation("com.squareup.retrofit2:converter-scalars:3.0.0")
+    "okhttp4Implementation"("com.squareup.okhttp3:okhttp:$okhttp4Version")
+    "okhttp5Implementation"("com.squareup.okhttp3:okhttp:$okhttp5Version")
+    implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
+    implementation("org.conscrypt:conscrypt-android:$conscryptVersion") // PQC: bundled TLS with X25519MLKEM768
+    implementation("com.google.android.gms:play-services-basement:$playServicesBasementVersion") // PQC: ProviderInstaller (Play services TLS)
+    implementation("org.chromium.net:cronet-embedded:$cronetEmbeddedVersion") // PQC: Cronet bundled in the app (Chromium 155)
+    implementation("com.google.android.gms:play-services-cronet:$playServicesCronetVersion") // PQC: Cronet from Google Play services
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     testImplementation(libs.junit)
-    "testOkhttp4Implementation"("com.squareup.okhttp3:mockwebserver:4.12.0") // PQC
+    "testOkhttp4Implementation"("com.squareup.okhttp3:mockwebserver:$okhttp4Version") // PQC
+    "testOkhttp5Implementation"("com.squareup.okhttp3:mockwebserver:$okhttp5Version") // PQC
+    "testOkhttp4Implementation"("com.squareup.okhttp3:okhttp-tls:$okhttp4Version") // PQC: HTTPS mock server
+    "testOkhttp5Implementation"("com.squareup.okhttp3:okhttp-tls:$okhttp5Version") // PQC: HTTPS mock server
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

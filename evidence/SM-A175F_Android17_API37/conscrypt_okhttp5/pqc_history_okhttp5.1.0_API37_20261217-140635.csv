@@ -1,0 +1,56 @@
+# PQC Handshake History
+# Device: samsung SM-A175F / Android 17 (API 37)
+# TLS provider: AndroidOpenSSL - Android's OpenSSL-backed security provider
+# OkHttp 5.1.0 / Retrofit 3.0.0
+# Bundled TLS (OkHttp + Conscrypt rows): Conscrypt 2.10.0 (bundled)
+# Endpoint: https://www.cloudflare.com/cdn-cgi/trace
+#,Time (UTC),Library,Mode,TLS,kex,Status,Handshake ms,Total ms,Reused,Network
+1,14:05:24,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,1268,4195,No,Mobile: Jazz
+2,14:05:30,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,447,Yes,Mobile: Jazz
+3,14:05:32,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,274,Yes,Mobile: Jazz
+4,14:05:32,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,819,Yes,Mobile: Jazz
+5,14:05:33,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,203,Yes,Mobile: Jazz
+6,14:05:33,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,963,Yes,Mobile: Jazz
+7,14:05:34,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,1253,Yes,Mobile: Jazz
+8,14:05:36,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,962,Yes,Mobile: Jazz
+9,14:05:37,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,1716,Yes,Mobile: Jazz
+10,14:05:38,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,117,Yes,Mobile: Jazz
+11,14:05:39,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,149,Yes,Mobile: Jazz
+12,14:05:39,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,178,Yes,Mobile: Jazz
+13,14:05:41,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,330,937,No,Mobile: Jazz
+14,14:05:42,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,614,1331,No,Mobile: Jazz
+15,14:05:43,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,757,1701,No,Mobile: Jazz
+16,14:05:45,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,453,1605,No,Mobile: Jazz
+17,14:05:46,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,694,1975,No,Mobile: Jazz
+18,14:05:48,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,722,1674,No,Mobile: Jazz
+19,14:05:50,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,533,1707,No,Mobile: Jazz
+20,14:05:52,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,817,1766,No,Mobile: Jazz
+21,14:05:53,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,841,2079,No,Mobile: Jazz
+22,14:05:56,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,1113,1931,No,Mobile: Jazz
+23,14:06:16,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,34,234,No,Wi-Fi (name unavailable)
+24,14:06:18,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,22,63,No,Wi-Fi (name unavailable)
+25,14:06:18,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,22,58,No,Wi-Fi (name unavailable)
+26,14:06:18,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,28,62,No,Wi-Fi (name unavailable)
+27,14:06:18,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,25,59,No,Wi-Fi (name unavailable)
+28,14:06:18,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,13,44,No,Wi-Fi (name unavailable)
+29,14:06:19,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,15,54,No,Wi-Fi (name unavailable)
+30,14:06:19,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,13,48,No,Wi-Fi (name unavailable)
+31,14:06:19,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,13,37,No,Wi-Fi (name unavailable)
+32,14:06:19,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,13,89,No,Wi-Fi (name unavailable)
+33,14:06:19,OkHttp + Conscrypt,FRESH,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,11,81,No,Wi-Fi (name unavailable)
+34,14:06:21,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,15,Yes,Wi-Fi (name unavailable)
+35,14:06:22,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,243,Yes,Wi-Fi (name unavailable)
+36,14:06:22,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,26,Yes,Wi-Fi (name unavailable)
+37,14:06:22,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,30,Yes,Wi-Fi (name unavailable)
+38,14:06:22,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,25,Yes,Wi-Fi (name unavailable)
+39,14:06:22,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,28,Yes,Wi-Fi (name unavailable)
+40,14:06:22,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,29,Yes,Wi-Fi (name unavailable)
+41,14:06:23,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,23,Yes,Wi-Fi (name unavailable)
+42,14:06:23,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,32,Yes,Wi-Fi (name unavailable)
+43,14:06:23,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,59,Yes,Wi-Fi (name unavailable)
+44,14:06:23,OkHttp + Conscrypt,WARM,TLSv1.3,X25519MLKEM768,Hybrid PQC negotiated,Unavailable,26,Yes,Wi-Fi (name unavailable)
+# Summary per library / mode / network (ok = connection succeeded, not necessarily PQC; avg/median = total request time over ok runs):
+# OkHttp + Conscrypt FRESH | Mobile: Jazz | n=11 ok=11/11 | avg=1900.1 ms | median=1707.0 ms | kex=X25519MLKEM768
+# OkHttp + Conscrypt WARM | Mobile: Jazz | n=11 ok=11/11 | avg=643.7 ms | median=447.0 ms | kex=X25519MLKEM768
+# OkHttp + Conscrypt FRESH | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=75.4 ms | median=59.0 ms | kex=X25519MLKEM768
+# OkHttp + Conscrypt WARM | Wi-Fi (name unavailable) | n=11 ok=11/11 | avg=48.7 ms | median=28.0 ms | kex=X25519MLKEM768
