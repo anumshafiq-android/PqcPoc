@@ -1,7 +1,8 @@
-package com.example.pqcpoc.device
+﻿package com.example.pqcpoc.device
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
@@ -18,22 +19,30 @@ import kotlinx.coroutines.flow.asStateFlow
  * Tracks the default network. Wi-Fi SSID needs ACCESS_FINE_LOCATION + location services on;
  * without them the name is null and the UI offers a manual label.
  */
-class NetworkInfoProvider(private val context: Context) {
-    private val cm = context.getSystemService(ConnectivityManager::class.java)
+class NetworkInfoProvider(context: Context) {
+    private val context = context.applicationContext
+    private val cm = this.context.getSystemService(ConnectivityManager::class.java)
     private val _snapshot = MutableStateFlow(NetworkSnapshot(NetworkType.NONE, null, false))
     val snapshot: StateFlow<NetworkSnapshot> = _snapshot.asStateFlow()
-    private var callback: ConnectivityManager.NetworkCallback? = null
+
+    @Volatile private var callback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var current: Network? = null
+    @Volatile private var lastCaps: NetworkCapabilities? = null
+    @Volatile private var lastLp: LinkProperties? = null
 
     fun start() {
         if (callback != null) return
         val cb = makeCallback()
-        cm.registerDefaultNetworkCallback(cb)
         callback = cb
+        cm.registerDefaultNetworkCallback(cb)
     }
 
     fun stop() {
         callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
         callback = null
+        current = null
+        lastCaps = null
+        lastLp = null
     }
 
     /** Call after the location permission changes or location services are switched on. */
@@ -42,23 +51,49 @@ class NetworkInfoProvider(private val context: Context) {
     private fun makeCallback(): ConnectivityManager.NetworkCallback =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = update(caps)
-                override fun onLost(network: Network) = lost()
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = capsChanged(network, caps)
+                override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = linkChanged(network, lp)
+                override fun onLost(network: Network) = lost(network)
             }
         } else {
             object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = update(caps)
-                override fun onLost(network: Network) = lost()
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = capsChanged(network, caps)
+                override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = linkChanged(network, lp)
+                override fun onLost(network: Network) = lost(network)
             }
         }
 
-    private fun lost() { _snapshot.value = NetworkSnapshot(NetworkType.NONE, null, false) }
+    private fun capsChanged(network: Network, caps: NetworkCapabilities) {
+        if (callback == null) return
+        if (network != current) lastLp = null
+        current = network
+        lastCaps = caps
+        update(caps, lastLp)
+    }
 
-    private fun update(caps: NetworkCapabilities) {
-        val vpnOrProxy = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || cm.defaultProxy != null
+    private fun linkChanged(network: Network, lp: LinkProperties) {
+        if (callback == null) return
+        if (network != current) return
+        lastLp = lp
+        lastCaps?.let { update(it, lp) }
+    }
+
+    private fun lost(network: Network) {
+        if (callback == null || network != current) return
+        current = null
+        lastCaps = null
+        lastLp = null
+        _snapshot.value = NetworkSnapshot(NetworkType.NONE, null, false)
+    }
+
+    private fun update(caps: NetworkCapabilities, lp: LinkProperties?) {
+        val isVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        val vpnOrProxy = isVpn || lp?.httpProxy != null || cm.defaultProxy != null
         val type = when {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.WIFI
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.MOBILE
+            // A VPN hides the underlying transport; fall back to what WifiManager reports.
+            isVpn && legacySsid() != null -> NetworkType.WIFI
             else -> NetworkType.OTHER
         }
         val name = when (type) {
@@ -71,12 +106,17 @@ class NetworkInfoProvider(private val context: Context) {
     }
 
     private fun wifiSsid(caps: NetworkCapabilities): String? {
-        val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (caps.transportInfo as? WifiInfo)?.ssid
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid
-        }
-        return raw?.removeSurrounding("\"")?.takeUnless { it.isBlank() || it == WifiManager.UNKNOWN_SSID }
+        val fromCaps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            clean((caps.transportInfo as? WifiInfo)?.ssid)
+        } else null
+        // Under a VPN transportInfo is not a WifiInfo, so fall back to WifiManager.
+        return fromCaps ?: legacySsid()
     }
+
+    @Suppress("DEPRECATION")
+    private fun legacySsid(): String? =
+        clean(context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid)
+
+    private fun clean(raw: String?): String? =
+        raw?.removeSurrounding("\"")?.takeUnless { it.isBlank() || it == WifiManager.UNKNOWN_SSID }
 }

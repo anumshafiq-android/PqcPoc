@@ -1,4 +1,4 @@
-package com.example.pqcpoc.device
+﻿package com.example.pqcpoc.device
 
 import android.os.Build
 import com.example.pqcpoc.BuildConfig
@@ -8,7 +8,7 @@ import javax.net.ssl.SSLContext
 
 object DeviceInfoCollector {
     fun collect(): DeviceInfo {
-        val active = runCatching { SSLContext.getDefault().provider }.getOrNull()
+        val active = runCatching { SSLContext.getInstance("TLS").provider }.getOrNull()
         return DeviceInfo(
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL,
@@ -21,3 +21,4 @@ object DeviceInfoCollector {
         )
     }
 }
+
