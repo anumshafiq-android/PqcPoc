@@ -88,6 +88,8 @@ data class DeviceInfo(
     val tlsProvider: String,
     val allProviders: List<String>,
     val bundledConscryptVersion: String? = null,
+    /** Google Play services versionName; null when Play services is not installed. */
+    val playServicesVersion: String? = null,
 ) {
     val deviceLine: String get() = "$manufacturer $model / Android $osRelease (API $sdkInt)"
 }

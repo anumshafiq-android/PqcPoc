@@ -8,7 +8,7 @@ import okhttp3.OkHttp
 import java.security.Security
 
 object DeviceInfoCollector {
-    fun collect(): DeviceInfo = DeviceInfo(
+    fun collect(playServicesVersion: String? = null): DeviceInfo = DeviceInfo(
         manufacturer = Build.MANUFACTURER,
         model = Build.MODEL,
         osRelease = Build.VERSION.RELEASE,
@@ -18,5 +18,6 @@ object DeviceInfoCollector {
         tlsProvider = TlsProviders.platformLabel(),
         allProviders = Security.getProviders().map { "${it.name}: ${it.info}" },
         bundledConscryptVersion = TlsProviders.bundledConscryptVersion(),
+        playServicesVersion = playServicesVersion,
     )
 }

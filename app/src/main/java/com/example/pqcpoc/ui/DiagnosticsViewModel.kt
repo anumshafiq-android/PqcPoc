@@ -12,6 +12,8 @@ import com.example.pqcpoc.model.*
 import com.example.pqcpoc.net.ConscryptProbe
 import com.example.pqcpoc.net.HttpClientFactory
 import com.example.pqcpoc.net.OkHttpProbe
+import com.example.pqcpoc.net.PlayServicesProbe
+import com.example.pqcpoc.net.PlayServicesTls
 import com.example.pqcpoc.net.RetrofitProbe
 import com.example.pqcpoc.net.TlsProbe
 import com.example.pqcpoc.results.ResultLog
@@ -62,12 +64,15 @@ class DiagnosticsViewModel(app: Application) : AndroidViewModel(app) {
     private val exportLabeler = NetworkLabeler() // keeps Wi-Fi #N numbering stable for the session
     private val log = ResultLog()
     private val baseClient = HttpClientFactory.create()
+    private val playServicesVersion = PlayServicesTls.playServicesVersion(app)
     private val probes: Map<Library, TlsProbe> = mapOf(
         Library.OKHTTP to OkHttpProbe(baseClient),
         Library.RETROFIT to RetrofitProbe(baseClient),
         Library.CONSCRYPT to ConscryptProbe(baseClient),
+        Library.PLAY_SERVICES to PlayServicesProbe(baseClient, requestPqc = false, playServicesVersion) { PlayServicesTls.provider(app) },
+        Library.PLAY_SERVICES_PQC to PlayServicesProbe(baseClient, requestPqc = true, playServicesVersion) { PlayServicesTls.provider(app) },
     )
-    private val _state = MutableStateFlow(UiState(device = DeviceInfoCollector.collect()))
+    private val _state = MutableStateFlow(UiState(device = DeviceInfoCollector.collect(playServicesVersion)))
     val state: StateFlow<UiState> = _state.asStateFlow()
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()

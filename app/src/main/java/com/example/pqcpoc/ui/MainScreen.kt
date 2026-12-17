@@ -84,6 +84,7 @@ fun MainScreen(vm: DiagnosticsViewModel = viewModel()) {
                 MonoText("OkHttp ${s.device.okHttpVersion} · Retrofit ${s.device.retrofitVersion}")
                 MonoText("TLS provider: ${s.device.tlsProvider}")
                 MonoText("Bundled Conscrypt: ${s.device.bundledConscryptVersion ?: "Unavailable"}")
+                MonoText("Play services: ${s.device.playServicesVersion ?: "Unavailable"}")
                 MonoText("Network: ${vm.displayLabel(s.network)}")
                 TextButton(onClick = { expanded = !expanded }) {
                     Text(if (expanded) "Hide security providers" else "Show all security providers")
