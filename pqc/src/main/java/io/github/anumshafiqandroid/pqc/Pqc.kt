@@ -23,6 +23,7 @@ public object Pqc {
     internal val store = StatusStore()
 
     /** All observed hosts, updated live. A host that is absent is [PqcStatus.UNKNOWN]. */
+    @JvmStatic
     public val statuses: StateFlow<Map<PqcHost, PqcStatus>> get() = store.statuses
 
     /** Status of one host. [PqcStatus.UNKNOWN] if it was not contacted yet or is not a valid host name. */

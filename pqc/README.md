@@ -63,8 +63,10 @@ keeps the status of failed calls on the right host.
 **Client certificates:** pass them again, because they cannot be read back from the builder:
 `enablePqc(keyManagers)`. Also keep your own `sslSocketFactory` with them, as the fallback.
 
-**Java:** `PqcOkHttp.enablePqc(builder)` and `Pqc.statusOf("api.example.com")`, both in the package
+**Java:** `PqcOkHttp.enablePqc(builder)`, `Pqc.statusOf("api.example.com")` and `Pqc.getStatuses()`, in the package
 `io.github.anumshafiqandroid.pqc`.
+
+**Sample:** the [`sample`](../sample) app shows all three states, with `github.com` as a real `NOT_COMPATIBLE` host.
 
 ## Requirements
 
@@ -96,5 +98,6 @@ keeps the status of failed calls on the right host.
   firewalls reset such connections, and the library does not retry without hybrid, so those requests fail. Test
   your own servers and networks before rollout. For a server that does this, use a second client made with a
   new `OkHttpClient.Builder()`. One made with `client.newBuilder()` keeps PQC on.
+- **Licence notices:** your app ships Conscrypt (Apache 2.0), so list it in your open-source notices.
 - **Security updates:** the bundled Conscrypt is updated only when the app updates this library.
 - **If the bundled TLS cannot load:** the app keeps using the phone's TLS. Status is then never `COMPATIBLE`.

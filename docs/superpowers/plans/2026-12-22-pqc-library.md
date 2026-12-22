@@ -234,6 +234,7 @@ public object Pqc {
     internal val store = StatusStore()
 
     /** All observed hosts, updated live. A host that is absent is [PqcStatus.UNKNOWN]. */
+    @JvmStatic
     public val statuses: StateFlow<Map<PqcHost, PqcStatus>> get() = store.statuses
 
     /** Status of one host. [PqcStatus.UNKNOWN] if it was not contacted yet or is not a valid host name. */
@@ -1522,8 +1523,10 @@ keeps the status of failed calls on the right host.
 **Client certificates:** pass them again, because they cannot be read back from the builder:
 `enablePqc(keyManagers)`. Also keep your own `sslSocketFactory` with them, as the fallback.
 
-**Java:** `PqcOkHttp.enablePqc(builder)` and `Pqc.statusOf("api.example.com")`, both in the package
+**Java:** `PqcOkHttp.enablePqc(builder)`, `Pqc.statusOf("api.example.com")` and `Pqc.getStatuses()`, in the package
 `io.github.anumshafiqandroid.pqc`.
+
+**Sample:** the [`sample`](../sample) app shows all three states, with `github.com` as a real `NOT_COMPATIBLE` host.
 
 ## Requirements
 
@@ -1555,6 +1558,7 @@ keeps the status of failed calls on the right host.
   firewalls reset such connections, and the library does not retry without hybrid, so those requests fail. Test
   your own servers and networks before rollout. For a server that does this, use a second client made with a
   new `OkHttpClient.Builder()`. One made with `client.newBuilder()` keeps PQC on.
+- **Licence notices:** your app ships Conscrypt (Apache 2.0), so list it in your open-source notices.
 - **Security updates:** the bundled Conscrypt is updated only when the app updates this library.
 - **If the bundled TLS cannot load:** the app keeps using the phone's TLS. Status is then never `COMPATIBLE`.
 ````
@@ -1619,6 +1623,8 @@ P=io.github.anumshafiqandroid.pqc.sample
 run() {
   A="adb -s $1"
   NAME="$($A shell getprop ro.product.model | tr -d '\r' | tr ' ' '_')_Android$($A shell getprop ro.build.version.release | tr -d '\r')"
+  # Never overwrite an earlier run: keep it in build/earlier for comparison.
+  mkdir -p build/earlier; for f in evidence/library/$NAME.csv build/it-$NAME-*.txt; do [ -e "$f" ] && mv "$f" "build/earlier/$(date +%H%M%S)-$(basename "$f")"; done
   echo "model,android,okhttp,mode,run,http,cloudflare_kex,library_status,total_ms" > evidence/library/$NAME.csv
   for v in 4.12.0 5.1.0; do
     $A install -r -t build/apks/app-$v.apk >/dev/null && $A install -r -t build/apks/test-$v.apk >/dev/null || { echo "$NAME $v: install failed"; return 1; }
@@ -1629,7 +1635,7 @@ run() {
     $A logcat -d -s PQCRUN:I | grep -o 'PQCRUN *: .*' | sed 's/PQCRUN *: //' | tr -d '\r' >> evidence/library/$NAME.csv
   done
 }
-for s in $(adb devices | awk '$2=="device"{print $1}'); do run $s & done; wait
+for s in $(adb devices | awk '$2=="device" && $1 !~ /^emulator-/{print $1}'); do run $s & done; wait
 ```
 
 Expected: `passed=13 skipped=0 failed=0` twice per phone, and 40 data rows in each CSV. `expiredCertificateIsUnknown` is skipped if the server resets all five connections before sending its certificate; report it as skipped. A test that fails is a result: record it and find the cause before rerunning.
@@ -1644,7 +1650,7 @@ for path in sys.argv[1:]:
     for key in sorted({(r["okhttp"], r["mode"]) for r in rows}):
         g = [r for r in rows if (r["okhttp"], r["mode"]) == key]
         ms = [int(r["total_ms"]) for r in g]
-        agree = sum((r["cloudflare_kex"] == "X25519MLKEM768") == (r["library_status"] == "COMPATIBLE") for r in g)
+        agree = sum(r["library_status"] == ("COMPATIBLE" if r["cloudflare_kex"] == "X25519MLKEM768" else "NOT_COMPATIBLE") for r in g)
         hybrid = sum(r["library_status"] == "COMPATIBLE" for r in g)
         print(g[0]["model"], "Android", g[0]["android"], *key, f"runs={len(g)} hybrid={hybrid} agree={agree} median={statistics.median(ms):.0f}ms average={statistics.mean(ms):.1f}ms")
 PY
@@ -1652,7 +1658,7 @@ PY
 
 - [ ] **Step 4: Check the minified sample on each phone**
 
-Repeat Task 4 Step 5 on each phone and save one screenshot showing all three states as `evidence/library/<model>_sample.png`. Check that no notification or Wi-Fi name is visible before keeping it.
+Repeat Task 4 Step 5 on each phone, adding `-s <serial>` to every adb command, and save one screenshot showing all three states as `evidence/library/<model>_sample.png`. Check that no notification or Wi-Fi name is visible before keeping it.
 
 - [ ] **Step 5: Write `docs/pqc-library-results.md`**
 
