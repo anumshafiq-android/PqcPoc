@@ -57,9 +57,11 @@ Nothing else is public. Host names are normalised the way OkHttp does it (lower 
    provider is never installed app-wide. Hostname verification and `CertificatePinner` are left alone.
 3. Adds one application interceptor and one network interceptor. Interceptors add to the app's own, whereas an
    event listener would replace the app's.
-4. Calling it twice on the same builder, or on `client.newBuilder()`, does not add the interceptors twice.
+4. Calling it again on the same builder, or on `client.newBuilder()`, does not add the interceptors twice. It
+   moves the application interceptor back to the end, where it sees the final URL and every attempt made by the
+   app's own interceptors.
 
-Call it after any other TLS setup. A client certificate cannot be read back from an existing socket factory, so
+Call it after any other TLS setup and interceptors. A client certificate cannot be read back from an existing socket factory, so
 those apps must pass `keyManagers`. A later `sslSocketFactory(...)` call undoes the upgrade.
 
 If Conscrypt's native code cannot load, the builder keeps its existing TLS, a warning is logged, and requests
@@ -76,13 +78,15 @@ The network interceptor sees the actual socket for every request, new or reused,
 | TLS 1.2 or older, whatever the group | NOT_COMPATIBLE |
 | TLS 1.3 with a missing or unrecognised group, or a socket not made by our Conscrypt | UNKNOWN |
 | Plain HTTP | UNKNOWN |
-| The call failed before reaching the host | UNKNOWN |
+| The call failed before reaching the host, or lost its connection and could not reconnect | UNKNOWN |
 | No request yet, or the default network changed since | UNKNOWN |
 
 - The latest observation wins. Status is per process and is not saved.
 - Each redirect hop is recorded under its own host. If a hop fails to connect, only that hop's host becomes
   UNKNOWN. The per-call state needed for this travels as a request tag.
 - A response served only from cache does not change the status.
+- Accepted limit: if a redirect comes from the cache and its target cannot be reached, the target keeps its
+  earlier status and the first host becomes UNKNOWN. OkHttp gives interceptors no way to see that hop.
 - Network changes are watched through an `androidx.startup` initializer, so apps write no setup code. This adds
   the normal permission `ACCESS_NETWORK_STATE`, which needs no user prompt. Android 7+ watches the default
   network; Android 5-6 watch any internet-capable network, so may reset to UNKNOWN more often.
@@ -115,6 +119,7 @@ Setup, the few lines of code, what each status means, minimum OS, and these limi
 - Pinning: `CertificatePinner` and network security config, stated according to the test results.
 - WebView, SDKs with their own networking, HttpsURLConnection and Cronet are not covered.
 - WebSockets use hybrid but their status is not reported, because OkHttp skips network interceptors for them.
+- The cached-redirect limit described under "Status rules".
 - Status describes the phone's own connection. An inspecting proxy or a CDN hides what is behind it.
 - Apps must update the library to receive Conscrypt security fixes.
 

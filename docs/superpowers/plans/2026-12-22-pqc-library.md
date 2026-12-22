@@ -331,12 +331,15 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 package io.github.anumshafiqandroid.pqc
 
 import okhttp3.Cache
+import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.TlsVersion
 import okhttp3.ConnectionSpec
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
@@ -347,7 +350,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
+import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 
 /** Real TLS connections to local servers. The JVM's TLS cannot report a group, so tests supply one. */
 class InterceptorsTest {
@@ -357,12 +362,12 @@ class InterceptorsTest {
     private val leaf = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
     private val server = MockWebServer()
     private val other = MockWebServer()
-    private var group: String? = HYBRID_GROUP
+    private var group: (Socket) -> String? = { HYBRID_GROUP }
 
     private val clientCerts = HandshakeCertificates.Builder().addTrustedCertificate(leaf.certificate).build()
     private val client = OkHttpClient.Builder()
         .sslSocketFactory(clientCerts.sslSocketFactory(), clientCerts.trustManager)
-        .addStatusInterceptors(store) { group }
+        .addStatusInterceptors(store) { group(it) }
         .build()
 
     @Before fun setUp() {
@@ -401,14 +406,14 @@ class InterceptorsTest {
     }
 
     @Test fun unreadableGroupIsUnknown() {
-        group = null
+        group = { null }
         server.enqueue(MockResponse())
         get(url(server.port))
         assertEquals(PqcStatus.UNKNOWN, status(server.port))
     }
 
     @Test fun tls12IsNotCompatible() {
-        group = null
+        group = { null }
         server.enqueue(MockResponse())
         val spec = ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_2).build()
         get(url(server.port), client.newBuilder().connectionSpecs(listOf(spec)).build())
@@ -430,17 +435,64 @@ class InterceptorsTest {
     }
 
     @Test fun rejectedCertificateIsUnknown() {
-        val distrusting = OkHttpClient.Builder().addStatusInterceptors(store) { group }.build()
+        val distrusting = OkHttpClient.Builder().addStatusInterceptors(store) { group(it) }.build()
         assertThrows(IOException::class.java) { get(url(server.port), distrusting) }
         assertEquals(PqcStatus.UNKNOWN, status(server.port))
     }
 
+    @Test fun callThatFailsAfterReachingTheHostKeepsItsStatus() {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        val noRetry = client.newBuilder().retryOnConnectionFailure(false).build()
+        assertThrows(IOException::class.java) { get(url(server.port), noRetry) }
+        assertEquals(PqcStatus.COMPATIBLE, status(server.port))
+    }
+
+    @Test fun deadPooledConnectionThenFailedReconnectIsUnknown() {
+        val port = server.port
+        server.protocols = listOf(Protocol.HTTP_1_1)
+        server.enqueue(MockResponse())
+        get(url(port))
+        assertEquals(1, client.connectionPool.connectionCount())
+        server.shutdown()
+        assertThrows(IOException::class.java) { get(url(port)) }
+        assertEquals(PqcStatus.UNKNOWN, status(port))
+    }
+
+    @Test fun errorsOtherThanIOExceptionAlsoGiveUnknown() {
+        store.record(PqcHost("dns.test"), PqcStatus.COMPATIBLE)
+        val badDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> = throw IllegalStateException("boom")
+        }
+        assertThrows(IllegalStateException::class.java) { get("https://dns.test/", client.newBuilder().dns(badDns).build()) }
+        assertEquals(PqcStatus.UNKNOWN, store.statuses.value[PqcHost("dns.test")])
+    }
+
+    /** An app interceptor that tries a second server when the first one answers 503. */
+    @Test fun failoverAddedLaterIsAttributedToTheRightHostOnceAddedAgain() {
+        val port = freePort()
+        store.record(PqcHost("localhost", port), PqcStatus.COMPATIBLE)
+        server.enqueue(MockResponse().setResponseCode(503))
+        val failover = client.newBuilder()
+            .addInterceptor { chain ->
+                val first = chain.proceed(chain.request())
+                if (first.code != 503) return@addInterceptor first
+                first.close()
+                chain.proceed(chain.request().newBuilder().url(url(port)).build())
+            }
+            .addStatusInterceptors(store) { group(it) }
+            .build()
+        assertThrows(IOException::class.java) { get(url(server.port), failover) }
+        assertEquals(PqcStatus.COMPATIBLE, status(server.port))
+        assertEquals(PqcStatus.UNKNOWN, status(port))
+    }
+
     @Test fun eachRedirectHopIsRecordedUnderItsOwnHost() {
+        group = { if (it.port == other.port) "X25519" else HYBRID_GROUP }
         server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", url(other.port)))
         other.enqueue(MockResponse())
         get(url(server.port))
         assertEquals(PqcStatus.COMPATIBLE, status(server.port))
-        assertEquals(PqcStatus.COMPATIBLE, status(other.port))
+        assertEquals(PqcStatus.NOT_COMPATIBLE, status(other.port))
     }
 
     @Test fun failedRedirectTargetIsUnknownAndTheFirstHopKeepsItsStatus() {
@@ -462,7 +514,7 @@ class InterceptorsTest {
     }
 
     @Test fun addingTwiceKeepsOneOfEach() {
-        val twice = client.newBuilder().addStatusInterceptors(store) { group }.build()
+        val twice = client.newBuilder().addStatusInterceptors(store) { group(it) }.build()
         assertEquals(1, twice.interceptors.size)
         assertEquals(1, twice.networkInterceptors.size)
     }
@@ -483,22 +535,29 @@ package io.github.anumshafiqandroid.pqc
 
 import okhttp3.Interceptor
 import okhttp3.Response
-import java.io.IOException
 import java.net.Socket
 
 /** The host a call is trying to reach now, and whether it got there. One per call, carried as a request tag. */
 internal class CurrentHop(@Volatile var host: PqcHost) {
     @Volatile var reached = false
+
+    /** Set when the latest request sent to [host] failed. OkHttp may then retry on a new connection. */
+    @Volatile var failure: Throwable? = null
 }
 
-/** Application interceptor: marks a host UNKNOWN when a call fails before reaching it. */
+/**
+ * Application interceptor: marks a host UNKNOWN when a call fails before reaching it. It must be the last one, so
+ * that it sees the final URL and each attempt made by the app's own interceptors.
+ */
 internal class CallFailureInterceptor(private val store: StatusStore) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val hop = CurrentHop(chain.request().url.toPqcHost())
         try {
             return chain.proceed(chain.request().newBuilder().tag(CurrentHop::class.java, hop).build())
-        } catch (e: IOException) {
-            if (!hop.reached) store.record(hop.host, PqcStatus.UNKNOWN)
+        } catch (e: Throwable) {
+            // A different error than the one on the connection means that a retry could not connect.
+            val failure = hop.failure
+            if (!hop.reached || (failure != null && failure !== e)) store.record(hop.host, PqcStatus.UNKNOWN)
             throw e
         }
     }
@@ -515,12 +574,18 @@ internal class ConnectionStatusInterceptor(
         val host = request.url.toPqcHost()
         hop?.host = host
         hop?.reached = true
+        hop?.failure = null
 
         val connection = chain.connection()
         val tls = connection?.handshake()?.tlsVersion
         store.record(host, statusFor(tls, if (tls == null) null else groupOf(connection.socket())))
 
-        val response = chain.proceed(request)
+        val response = try {
+            chain.proceed(request)
+        } catch (e: Throwable) {
+            hop?.failure = e
+            throw e
+        }
         val next = if (response.isRedirect) response.header("Location")?.let(request.url::resolve) else null
         if (next != null && hop != null) {
             hop.host = next.toPqcHost()
@@ -540,7 +605,8 @@ import okhttp3.OkHttpClient
 import java.net.Socket
 
 internal fun OkHttpClient.Builder.addStatusInterceptors(store: StatusStore, groupOf: (Socket) -> String?) = apply {
-    if (interceptors().none { it is CallFailureInterceptor }) addInterceptor(CallFailureInterceptor(store))
+    interceptors().removeAll { it is CallFailureInterceptor } // keep it last when called again
+    addInterceptor(CallFailureInterceptor(store))
     if (networkInterceptors().none { it is ConnectionStatusInterceptor }) {
         addNetworkInterceptor(ConnectionStatusInterceptor(store, groupOf))
     }
@@ -550,7 +616,7 @@ internal fun OkHttpClient.Builder.addStatusInterceptors(store: StatusStore, grou
 - [ ] **Step 4: Check that it passes on both OkHttp versions**
 
 Run: `./gradlew :pqc:testDebugUnitTest` and then `./gradlew :pqc:testDebugUnitTest -PokhttpVersion=5.1.0`
-Expected: BUILD SUCCESSFUL both times, 17 tests.
+Expected: BUILD SUCCESSFUL both times, 21 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -690,8 +756,9 @@ import javax.net.ssl.KeyManager
 /**
  * Offers hybrid post-quantum key exchange (X25519MLKEM768) on this client and reports the result in [Pqc].
  *
- * Call it last, after any other TLS setup: it keeps the trust manager, certificate pins and hostname verifier
- * already on the builder. If the app uses a client certificate, pass its [keyManagers].
+ * Call it last, after any other TLS setup and interceptors: it keeps the trust manager, certificate pins and
+ * hostname verifier already on the builder. Call it again after adding interceptors to `client.newBuilder()`. If
+ * the app uses a client certificate, pass its [keyManagers].
  *
  * If the bundled TLS library cannot load on a device, the client keeps the TLS it had and requests still work.
  */
@@ -713,7 +780,8 @@ public fun OkHttpClient.Builder.enablePqc(keyManagers: List<KeyManager> = emptyL
 }
 
 internal fun OkHttpClient.Builder.addStatusInterceptors(store: StatusStore, groupOf: (Socket) -> String?) = apply {
-    if (interceptors().none { it is CallFailureInterceptor }) addInterceptor(CallFailureInterceptor(store))
+    interceptors().removeAll { it is CallFailureInterceptor } // keep it last when called again
+    addInterceptor(CallFailureInterceptor(store))
     if (networkInterceptors().none { it is ConnectionStatusInterceptor }) {
         addNetworkInterceptor(ConnectionStatusInterceptor(store, groupOf))
     }
@@ -804,7 +872,7 @@ internal class NetworkWatchInitializer : Initializer<Unit> {
 - [ ] **Step 4: Check that everything passes on both OkHttp versions**
 
 Run: `./gradlew :pqc:testDebugUnitTest :pqc:lintDebug :pqc:assembleRelease` and then `./gradlew :pqc:testDebugUnitTest -PokhttpVersion=5.1.0`
-Expected: BUILD SUCCESSFUL both times, 20 tests, no lint errors.
+Expected: BUILD SUCCESSFUL both times, 24 tests, no lint errors.
 
 - [ ] **Step 5: Commit**
 
@@ -1369,6 +1437,9 @@ requests; the library sends none.
 Share one client across the app, as OkHttp recommends. The first `enablePqc()` loads native code, so create the
 client off the main thread if start-up time matters.
 
+Call `enablePqc()` again if you later add interceptors with `client.newBuilder()`. It is safe to repeat, and
+keeps the status of failed calls on the right host.
+
 **Client certificates:** pass them again, because they cannot be read back from the builder:
 `enablePqc(keyManagers)`.
 
@@ -1391,6 +1462,8 @@ client off the main thread if start-up time matters.
 - **SDK traffic:** not covered, unless the SDK lets you pass in your `OkHttpClient`. HttpsURLConnection and
   Cronet are not covered either.
 - **WebSockets:** they use hybrid, but their status is not reported.
+- **Cached redirects:** if a redirect comes from OkHttp's cache and its target then cannot be reached, the
+  target keeps its earlier status and the first host becomes `UNKNOWN`.
 - **Proxies and CDNs:** the status describes the phone's own connection, not what lies behind the proxy or CDN.
 - **Larger first message:** hybrid adds about 1.2 KB to the TLS ClientHello. A few old servers and firewalls
   reset such connections, so test your own servers and networks before rollout.

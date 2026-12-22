@@ -1,12 +1,15 @@
 package io.github.anumshafiqandroid.pqc
 
 import okhttp3.Cache
+import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.TlsVersion
 import okhttp3.ConnectionSpec
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
@@ -17,7 +20,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
+import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 
 /** Real TLS connections to local servers. The JVM's TLS cannot report a group, so tests supply one. */
 class InterceptorsTest {
@@ -27,12 +32,12 @@ class InterceptorsTest {
     private val leaf = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
     private val server = MockWebServer()
     private val other = MockWebServer()
-    private var group: String? = HYBRID_GROUP
+    private var group: (Socket) -> String? = { HYBRID_GROUP }
 
     private val clientCerts = HandshakeCertificates.Builder().addTrustedCertificate(leaf.certificate).build()
     private val client = OkHttpClient.Builder()
         .sslSocketFactory(clientCerts.sslSocketFactory(), clientCerts.trustManager)
-        .addStatusInterceptors(store) { group }
+        .addStatusInterceptors(store) { group(it) }
         .build()
 
     @Before fun setUp() {
@@ -71,14 +76,14 @@ class InterceptorsTest {
     }
 
     @Test fun unreadableGroupIsUnknown() {
-        group = null
+        group = { null }
         server.enqueue(MockResponse())
         get(url(server.port))
         assertEquals(PqcStatus.UNKNOWN, status(server.port))
     }
 
     @Test fun tls12IsNotCompatible() {
-        group = null
+        group = { null }
         server.enqueue(MockResponse())
         val spec = ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_2).build()
         get(url(server.port), client.newBuilder().connectionSpecs(listOf(spec)).build())
@@ -100,17 +105,64 @@ class InterceptorsTest {
     }
 
     @Test fun rejectedCertificateIsUnknown() {
-        val distrusting = OkHttpClient.Builder().addStatusInterceptors(store) { group }.build()
+        val distrusting = OkHttpClient.Builder().addStatusInterceptors(store) { group(it) }.build()
         assertThrows(IOException::class.java) { get(url(server.port), distrusting) }
         assertEquals(PqcStatus.UNKNOWN, status(server.port))
     }
 
+    @Test fun callThatFailsAfterReachingTheHostKeepsItsStatus() {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        val noRetry = client.newBuilder().retryOnConnectionFailure(false).build()
+        assertThrows(IOException::class.java) { get(url(server.port), noRetry) }
+        assertEquals(PqcStatus.COMPATIBLE, status(server.port))
+    }
+
+    @Test fun deadPooledConnectionThenFailedReconnectIsUnknown() {
+        val port = server.port
+        server.protocols = listOf(Protocol.HTTP_1_1)
+        server.enqueue(MockResponse())
+        get(url(port))
+        assertEquals(1, client.connectionPool.connectionCount())
+        server.shutdown()
+        assertThrows(IOException::class.java) { get(url(port)) }
+        assertEquals(PqcStatus.UNKNOWN, status(port))
+    }
+
+    @Test fun errorsOtherThanIOExceptionAlsoGiveUnknown() {
+        store.record(PqcHost("dns.test"), PqcStatus.COMPATIBLE)
+        val badDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> = throw IllegalStateException("boom")
+        }
+        assertThrows(IllegalStateException::class.java) { get("https://dns.test/", client.newBuilder().dns(badDns).build()) }
+        assertEquals(PqcStatus.UNKNOWN, store.statuses.value[PqcHost("dns.test")])
+    }
+
+    /** An app interceptor that tries a second server when the first one answers 503. */
+    @Test fun failoverAddedLaterIsAttributedToTheRightHostOnceAddedAgain() {
+        val port = freePort()
+        store.record(PqcHost("localhost", port), PqcStatus.COMPATIBLE)
+        server.enqueue(MockResponse().setResponseCode(503))
+        val failover = client.newBuilder()
+            .addInterceptor { chain ->
+                val first = chain.proceed(chain.request())
+                if (first.code != 503) return@addInterceptor first
+                first.close()
+                chain.proceed(chain.request().newBuilder().url(url(port)).build())
+            }
+            .addStatusInterceptors(store) { group(it) }
+            .build()
+        assertThrows(IOException::class.java) { get(url(server.port), failover) }
+        assertEquals(PqcStatus.COMPATIBLE, status(server.port))
+        assertEquals(PqcStatus.UNKNOWN, status(port))
+    }
+
     @Test fun eachRedirectHopIsRecordedUnderItsOwnHost() {
+        group = { if (it.port == other.port) "X25519" else HYBRID_GROUP }
         server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", url(other.port)))
         other.enqueue(MockResponse())
         get(url(server.port))
         assertEquals(PqcStatus.COMPATIBLE, status(server.port))
-        assertEquals(PqcStatus.COMPATIBLE, status(other.port))
+        assertEquals(PqcStatus.NOT_COMPATIBLE, status(other.port))
     }
 
     @Test fun failedRedirectTargetIsUnknownAndTheFirstHopKeepsItsStatus() {
@@ -132,7 +184,7 @@ class InterceptorsTest {
     }
 
     @Test fun addingTwiceKeepsOneOfEach() {
-        val twice = client.newBuilder().addStatusInterceptors(store) { group }.build()
+        val twice = client.newBuilder().addStatusInterceptors(store) { group(it) }.build()
         assertEquals(1, twice.interceptors.size)
         assertEquals(1, twice.networkInterceptors.size)
     }
