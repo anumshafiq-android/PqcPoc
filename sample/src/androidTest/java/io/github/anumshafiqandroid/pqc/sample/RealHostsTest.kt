@@ -11,9 +11,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
+import java.security.cert.CertificateException
 
 /** Needs internet. Real servers can change their TLS setup, so a failure here may be news about the server. */
 @RunWith(AndroidJUnit4::class)
@@ -39,8 +41,13 @@ class RealHostsTest {
     }
 
     @Test fun expiredCertificateIsUnknown() {
-        assertThrows(IOException::class.java) { get("https://expired.badssl.com/") }
-        assertEquals(PqcStatus.UNKNOWN, Pqc.statusOf("expired.badssl.com"))
+        // This server often resets hybrid connections before sending its certificate, so try a few times.
+        val sawCertificate = (1..5).any {
+            val e = assertThrows(IOException::class.java) { get("https://expired.badssl.com/") }
+            assertEquals(PqcStatus.UNKNOWN, Pqc.statusOf("expired.badssl.com"))
+            generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
+        }
+        assumeTrue("the server never sent its certificate", sawCertificate) // skipped, not passed
     }
 
     /** The POC measurement, through the library: 10 fresh and 10 warm runs, each checked against Cloudflare's kex. */

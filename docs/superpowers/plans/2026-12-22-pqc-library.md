@@ -1088,7 +1088,7 @@ private class Example(val title: String, val host: String)
 private val examples = listOf(
     Example("Supports hybrid", "www.cloudflare.com"),
     Example("Classical only", "github.com"),
-    Example("Expired certificate, so no connection", "expired.badssl.com"),
+    Example("Connection fails: expired certificate, or dropped by the server", "expired.badssl.com"),
 )
 
 class SampleActivity : ComponentActivity() {
@@ -1110,7 +1110,7 @@ class SampleActivity : ComponentActivity() {
     @Composable
     private fun ExampleRow(example: Example) {
         val statuses by Pqc.statuses.collectAsStateWithLifecycle()
-        var last by remember { mutableStateOf("No request sent yet") }
+        var last by remember { mutableStateOf("") }
         val status = statuses[PqcHost(example.host)] ?: PqcStatus.UNKNOWN
         // The wording and colours belong to this app, not to the library.
         val (label, color) = when (status) {
@@ -1243,10 +1243,12 @@ class EnablePqcTest {
         server.requireClientAuth()
         server.enqueue(MockResponse())
         server.start()
+        val original = clientTls.sslSocketFactory()
         val client = OkHttpClient.Builder()
-            .sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager)
+            .sslSocketFactory(original, clientTls.trustManager)
             .enablePqc(listOf(clientTls.keyManager))
             .build()
+        assertNotSame("bundled TLS is in use", original, client.sslSocketFactory)
         val request = Request.Builder().url("https://localhost:${server.port}/").build()
         client.newCall(request).execute().use { assertEquals(200, it.code) }
         assertEquals(clientCert.certificate, server.takeRequest().handshake!!.peerCertificates.first())
@@ -1354,9 +1356,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
+import java.security.cert.CertificateException
 
 /** Needs internet. Real servers can change their TLS setup, so a failure here may be news about the server. */
 @RunWith(AndroidJUnit4::class)
@@ -1382,8 +1386,13 @@ class RealHostsTest {
     }
 
     @Test fun expiredCertificateIsUnknown() {
-        assertThrows(IOException::class.java) { get("https://expired.badssl.com/") }
-        assertEquals(PqcStatus.UNKNOWN, Pqc.statusOf("expired.badssl.com"))
+        // This server often resets hybrid connections before sending its certificate, so try a few times.
+        val sawCertificate = (1..5).any {
+            val e = assertThrows(IOException::class.java) { get("https://expired.badssl.com/") }
+            assertEquals(PqcStatus.UNKNOWN, Pqc.statusOf("expired.badssl.com"))
+            generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
+        }
+        assumeTrue("the server never sent its certificate", sawCertificate) // skipped, not passed
     }
 
     /** The POC measurement, through the library: 10 fresh and 10 warm runs, each checked against Cloudflare's kex. */
@@ -1536,8 +1545,10 @@ keeps the status of failed calls on the right host.
 - **Android 5 and 6:** a switch between two networks that both stay connected is not noticed until the next
   request. On Android 5.0 (API 21) the status is `UNKNOWN` on TLS 1.3.
 - **Proxies and CDNs:** the status describes the phone's own connection, not what lies behind the proxy or CDN.
-- **Larger first message:** hybrid adds about 1.2 KB to the TLS ClientHello. A few old servers and firewalls
-  reset such connections, so test your own servers and networks before rollout.
+- **Servers that drop hybrid connections:** hybrid adds about 1.2 KB to the first TLS message. Some servers and
+  firewalls reset such connections, and the library does not retry without hybrid, so those requests fail. Test
+  your own servers and networks before rollout. For a server that does this, use a second OkHttp client without
+  `enablePqc()`.
 - **Security updates:** the bundled Conscrypt is updated only when the app updates this library.
 - **If the bundled TLS cannot load:** the app keeps using the phone's TLS. Status is then never `COMPATIBLE`.
 ````
@@ -1606,14 +1617,16 @@ run() {
   for v in 4.12.0 5.1.0; do
     $A install -r -t build/apks/app-$v.apk >/dev/null && $A install -r -t build/apks/test-$v.apk >/dev/null || { echo "$NAME $v: install failed"; return 1; }
     $A logcat -c
-    echo "$NAME $v: $($A shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | grep -E '^OK|^Tests run|^[0-9]+\)')"
+    $A shell am instrument -w -r $P.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' > build/it-$NAME-$v.txt
+    # The runner's own "OK (13 tests)" also counts skipped tests, so count the result codes.
+    echo "$NAME $v: passed=$(grep -c 'STATUS_CODE: 0' build/it-$NAME-$v.txt) skipped=$(grep -c 'STATUS_CODE: -[34]' build/it-$NAME-$v.txt) failed=$(grep -c 'STATUS_CODE: -[12]' build/it-$NAME-$v.txt)"
     $A logcat -d -s PQCRUN:I | grep -o 'PQCRUN *: .*' | sed 's/PQCRUN *: //' | tr -d '\r' >> evidence/library/$NAME.csv
   done
 }
 for s in $(adb devices | awk '$2=="device"{print $1}'); do run $s & done; wait
 ```
 
-Expected: `OK (13 tests)` twice per phone, and 40 data rows in each CSV. A test that fails is a result: record it and find the cause before rerunning.
+Expected: `passed=13 skipped=0 failed=0` twice per phone, and 40 data rows in each CSV. `expiredCertificateIsUnknown` is skipped if the server resets all five connections before sending its certificate; report it as skipped. A test that fails is a result: record it and find the cause before rerunning.
 
 - [ ] **Step 3: Summarise**
 

@@ -40,10 +40,12 @@ class EnablePqcTest {
         server.requireClientAuth()
         server.enqueue(MockResponse())
         server.start()
+        val original = clientTls.sslSocketFactory()
         val client = OkHttpClient.Builder()
-            .sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager)
+            .sslSocketFactory(original, clientTls.trustManager)
             .enablePqc(listOf(clientTls.keyManager))
             .build()
+        assertNotSame("bundled TLS is in use", original, client.sslSocketFactory)
         val request = Request.Builder().url("https://localhost:${server.port}/").build()
         client.newCall(request).execute().use { assertEquals(200, it.code) }
         assertEquals(clientCert.certificate, server.takeRequest().handshake!!.peerCertificates.first())

@@ -39,7 +39,7 @@ private class Example(val title: String, val host: String)
 private val examples = listOf(
     Example("Supports hybrid", "www.cloudflare.com"),
     Example("Classical only", "github.com"),
-    Example("Expired certificate, so no connection", "expired.badssl.com"),
+    Example("Connection fails: expired certificate, or dropped by the server", "expired.badssl.com"),
 )
 
 class SampleActivity : ComponentActivity() {
@@ -61,7 +61,7 @@ class SampleActivity : ComponentActivity() {
     @Composable
     private fun ExampleRow(example: Example) {
         val statuses by Pqc.statuses.collectAsStateWithLifecycle()
-        var last by remember { mutableStateOf("No request sent yet") }
+        var last by remember { mutableStateOf("") }
         val status = statuses[PqcHost(example.host)] ?: PqcStatus.UNKNOWN
         // The wording and colours belong to this app, not to the library.
         val (label, color) = when (status) {

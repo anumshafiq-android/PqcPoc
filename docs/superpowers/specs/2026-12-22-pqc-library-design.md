@@ -113,7 +113,7 @@ Three rows, each with a host, its live status and a "Send request" button:
 |---|---|
 | Compatible | `www.cloudflare.com` |
 | Not compatible | `github.com` |
-| Unknown | `expired.badssl.com` (certificate rejected, so no connection) |
+| Unknown | `expired.badssl.com` (certificate rejected, or connection reset by the server) |
 
 `github.com` chose X25519 on 21 December 2026 when offered hybrid from a PC; this must be confirmed on a phone.
 It could change at any time, so `tls-v1-2.badssl.com:1012` (TLS 1.2 only) is the backup. The sample shows its
@@ -127,6 +127,8 @@ Setup, the few lines of code, what each status means, minimum OS, and these limi
 - WebSockets use hybrid but their status is not reported, because OkHttp skips network interceptors for them.
 - The cached-redirect limit described under "Status rules".
 - Status describes the phone's own connection. An inspecting proxy or a CDN hides what is behind it.
+- Some servers reset connections that offer hybrid. The library does not retry without it; apps use a second
+  client without `enablePqc()` for such servers.
 - Apps must update the library to receive Conscrypt security fixes.
 
 ## Tests
