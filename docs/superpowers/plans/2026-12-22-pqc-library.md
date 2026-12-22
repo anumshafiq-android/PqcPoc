@@ -6,7 +6,7 @@
 
 **Architecture:** `enablePqc()` on `OkHttpClient.Builder` swaps in a private Conscrypt socket factory and adds two interceptors. The network interceptor reads the negotiated group from the real socket; the application interceptor marks hosts UNKNOWN when a call fails before reaching them. Results live in an in-memory store exposed as a `StateFlow`.
 
-**Tech Stack:** Kotlin 2.2.0 (language level 1.9), AGP 8.10.1, OkHttp 4.12.0 / 5.1.0, conscrypt-android 2.10.0, androidx.startup 1.2.0, JUnit 4, MockWebServer, Compose (sample only), JitPack.
+**Tech Stack:** Kotlin 2.2.0 (language level 1.9), AGP 8.10.1, OkHttp 4.12.0 / 5.1.0, conscrypt-android 2.10.0, androidx.startup 1.1.1, JUnit 4, MockWebServer, Compose (sample only), JitPack.
 
 **Spec:** `docs/superpowers/specs/2026-12-22-pqc-library-design.md`
 
@@ -108,7 +108,7 @@ dependencies {
     api("com.squareup.okhttp3:okhttp:4.12.0")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("org.conscrypt:conscrypt-android:2.10.0")
-    implementation("androidx.startup:startup-runtime:1.2.0")
+    implementation("androidx.startup:startup-runtime:1.1.1")
 
     testImplementation(libs.junit)
     testImplementation("com.squareup.okhttp3:okhttp:$testOkHttpVersion")
@@ -1378,6 +1378,7 @@ client off the main thread if start-up time matters.
 
 - Android 5.0 (API 21) or later to install. Intended for Android 9 and later. Measured on Android 13, 15 and 17.
 - OkHttp 4.12 or 5.x. Tested with 4.12.0 and 5.1.0.
+- The app compiles against Android SDK 31 or later (`compileSdk`).
 - Adds about 2.8 MB per device (bundled Conscrypt 2.10.0) and the `ACCESS_NETWORK_STATE` permission, which
   shows no prompt.
 - The server must support X25519MLKEM768. If it does not, the connection still works and is `NOT_COMPATIBLE`.
@@ -1417,7 +1418,7 @@ git update-index --chmod=+x gradlew
 - [ ] **Step 3: Check the published files locally**
 
 Run: `./gradlew :pqc:publishToMavenLocal -PpqcVersion=0.0.0-check -Dmaven.repo.local=build/m2`
-Expected: BUILD SUCCESSFUL. In `build/m2/com/github/anumshafiq-android/PqcPoc/pqc/0.0.0-check/`, the `.pom` lists okhttp 4.12.0, kotlinx-coroutines-core 1.8.1, kotlin-stdlib 1.9.25, conscrypt-android 2.10.0 and startup-runtime 1.2.0.
+Expected: BUILD SUCCESSFUL. In `build/m2/com/github/anumshafiq-android/PqcPoc/pqc/0.0.0-check/`, the `.pom` lists okhttp 4.12.0, kotlinx-coroutines-core 1.8.1, kotlin-stdlib 1.9.25, conscrypt-android 2.10.0 and startup-runtime 1.1.1.
 
 - [ ] **Step 4: Commit**
 

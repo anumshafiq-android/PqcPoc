@@ -37,7 +37,7 @@ dependencies {
     api("com.squareup.okhttp3:okhttp:4.12.0")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("org.conscrypt:conscrypt-android:2.10.0")
-    implementation("androidx.startup:startup-runtime:1.2.0")
+    implementation("androidx.startup:startup-runtime:1.1.1")
 
     testImplementation(libs.junit)
     testImplementation("com.squareup.okhttp3:okhttp:$testOkHttpVersion")
