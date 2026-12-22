@@ -93,6 +93,9 @@ The network interceptor sees the actual socket for every request, new or reused,
 - Network changes are watched through an `androidx.startup` initializer, so apps write no setup code. This adds
   the normal permission `ACCESS_NETWORK_STATE`, which needs no user prompt. Android 7+ watches the default
   network; Android 5-6 watch any internet-capable network, so may reset to UNKNOWN more often.
+- Where network changes are not watched, a TLS 1.3 status is always UNKNOWN, because it could be out of date.
+  This applies to an app's secondary processes, to apps that remove the androidx.startup provider, and to a
+  failed registration. Hybrid itself still works there.
 
 ## Compatibility
 

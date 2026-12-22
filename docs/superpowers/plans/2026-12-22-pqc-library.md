@@ -696,26 +696,56 @@ class EnablePqcFallbackTest {
 ```kotlin
 package io.github.anumshafiqandroid.pqc
 
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
+import java.net.Socket
 
 class NetworkChangeRuleTest {
     private val a = PqcHost("a.test")
 
+    private val store = StatusStore()
+    private val rule = NetworkChangeRule(store)
+    private fun record() = store.record(a, PqcStatus.COMPATIBLE)
+    private fun count() = store.statuses.value.size
+
+    @After fun tearDown() {
+        networkWatched = false
+    }
+
     @Test fun changingNetworkClearsButTheFirstNetworkDoesNot() {
-        val store = StatusStore()
-        val rule = NetworkChangeRule(store)
-        store.record(a, PqcStatus.COMPATIBLE)
+        record()
         rule.available("wifi")
         rule.available("wifi")
-        assertEquals(1, store.statuses.value.size)
+        assertEquals(1, count())
         rule.available("mobile")
-        assertEquals(0, store.statuses.value.size)
-        store.record(a, PqcStatus.COMPATIBLE)
-        rule.lost("wifi") // not the current one
-        assertEquals(1, store.statuses.value.size)
-        rule.lost("mobile")
-        assertEquals(0, store.statuses.value.size)
+        assertEquals(0, count())
+    }
+
+    @Test fun statusRecordedBetweenTwoNetworksIsCleared() {
+        rule.available("wifi")
+        rule.lost()
+        record() // a request on a dead connection can still record here
+        rule.available("mobile")
+        assertEquals(0, count())
+    }
+
+    @Test fun losingAnyNetworkClears() {
+        rule.available("wifi")
+        rule.available("mobile") // Android 5-6: wifi is still the one in use
+        record()
+        rule.lost()
+        assertEquals(0, count())
+    }
+
+    @Test fun groupIsReportedOnlyWhileTheNetworkIsWatched() {
+        val groupOf = whileNetworkWatched { HYBRID_GROUP }
+        Socket().use { socket ->
+            assertNull(groupOf(socket))
+            networkWatched = true
+            assertEquals(HYBRID_GROUP, groupOf(socket))
+        }
     }
 }
 ```
@@ -787,10 +817,12 @@ import javax.net.ssl.KeyManager
  * the app uses a client certificate, pass its [keyManagers].
  *
  * If the bundled TLS library cannot load on a device, the client keeps the TLS it had and requests still work.
+ * For that case, an app with a client certificate should also set its own `sslSocketFactory` first.
  */
 @JvmOverloads
 public fun OkHttpClient.Builder.enablePqc(keyManagers: List<KeyManager> = emptyList()): OkHttpClient.Builder {
-    addStatusInterceptors(Pqc.store, ConscryptTls::groupOf)
+    addStatusInterceptors(Pqc.store, whileNetworkWatched(ConscryptTls::groupOf))
+    if (!networkWatched) Log.w(TAG, "Network changes are not watched in this process yet; status is UNKNOWN until they are")
     val current = build()
     val trust = current.x509TrustManager ?: return this // cleartext-only client
     // Already upgraded: keep the socket factory, because a new one would stop connection reuse.
@@ -829,21 +861,28 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.util.Log
 import androidx.startup.Initializer
+import java.net.Socket
 
-/** Clears all statuses when the phone moves to another network. The first network seen clears nothing. */
+/**
+ * True once network changes are watched in this process. Until then no group is reported, because a status could
+ * outlive the network it was seen on. Stays false in processes where androidx.startup does not run.
+ */
+@Volatile internal var networkWatched = false
+
+internal fun whileNetworkWatched(groupOf: (Socket) -> String?): (Socket) -> String? =
+    { socket -> if (networkWatched) groupOf(socket) else null }
+
+/** Clears all statuses when the phone changes or loses its network. The first network seen clears nothing. */
 internal class NetworkChangeRule(private val store: StatusStore) {
-    private var current: Any? = null
+    private var last: Any? = null
 
     @Synchronized fun available(network: Any) {
-        if (current != null && current != network) store.clear()
-        current = network
+        if (last != null && last != network) store.clear()
+        last = network
     }
 
-    @Synchronized fun lost(network: Any) {
-        if (current != network) return
-        current = null
-        store.clear()
-    }
+    // Any loss counts: Android 5-6 report every network here, not only the one in use.
+    fun lost() = store.clear()
 }
 
 /** Started by androidx.startup, so apps write no setup code. */
@@ -852,7 +891,7 @@ internal class NetworkWatchInitializer : Initializer<Unit> {
         val rule = NetworkChangeRule(Pqc.store)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = rule.available(network)
-            override fun onLost(network: Network) = rule.lost(network)
+            override fun onLost(network: Network) = rule.lost()
         }
         try {
             val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -862,8 +901,9 @@ internal class NetworkWatchInitializer : Initializer<Unit> {
                 val internet = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
                 manager.registerNetworkCallback(internet, callback)
             }
+            networkWatched = true
         } catch (e: RuntimeException) {
-            Log.w(TAG, "Network changes are not watched; statuses reset only on new requests", e)
+            Log.w(TAG, "Network changes cannot be watched, so status stays UNKNOWN", e)
         }
     }
 
@@ -898,7 +938,7 @@ internal class NetworkWatchInitializer : Initializer<Unit> {
 - [ ] **Step 4: Check that everything passes on both OkHttp versions**
 
 Run: `./gradlew :pqc:testDebugUnitTest :pqc:lintDebug :pqc:assembleRelease` and then `./gradlew :pqc:testDebugUnitTest -PokhttpVersion=5.1.0`
-Expected: BUILD SUCCESSFUL both times, 26 tests, no lint errors.
+Expected: BUILD SUCCESSFUL both times, 29 tests, no lint errors.
 
 - [ ] **Step 5: Commit**
 
@@ -1467,7 +1507,7 @@ Call `enablePqc()` again if you later add interceptors with `client.newBuilder()
 keeps the status of failed calls on the right host.
 
 **Client certificates:** pass them again, because they cannot be read back from the builder:
-`enablePqc(keyManagers)`.
+`enablePqc(keyManagers)`. Also keep your own `sslSocketFactory` with them, as the fallback.
 
 **Java:** `PqcOkHttp.enablePqc(builder)` and `Pqc.statusOf("api.example.com")`.
 
@@ -1490,6 +1530,11 @@ keeps the status of failed calls on the right host.
 - **WebSockets:** they use hybrid, but their status is not reported. A failed one may reset the host to `UNKNOWN`.
 - **Cached redirects:** if a redirect comes from OkHttp's cache and its target then cannot be reached, the
   target keeps its earlier status and the first host becomes `UNKNOWN`.
+- **Secondary processes:** in a process other than the app's main one, hybrid is used but the status is
+  `UNKNOWN` on TLS 1.3. The same happens if the app removes `androidx.startup.InitializationProvider` from its
+  manifest; remove only the entries you do not want instead.
+- **Android 5 and 6:** a switch between two networks that both stay connected is not noticed until the next
+  request. On Android 5.0 (API 21) the status is `UNKNOWN` on TLS 1.3.
 - **Proxies and CDNs:** the status describes the phone's own connection, not what lies behind the proxy or CDN.
 - **Larger first message:** hybrid adds about 1.2 KB to the TLS ClientHello. A few old servers and firewalls
   reset such connections, so test your own servers and networks before rollout.

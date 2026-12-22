@@ -15,10 +15,12 @@ import javax.net.ssl.KeyManager
  * the app uses a client certificate, pass its [keyManagers].
  *
  * If the bundled TLS library cannot load on a device, the client keeps the TLS it had and requests still work.
+ * For that case, an app with a client certificate should also set its own `sslSocketFactory` first.
  */
 @JvmOverloads
 public fun OkHttpClient.Builder.enablePqc(keyManagers: List<KeyManager> = emptyList()): OkHttpClient.Builder {
-    addStatusInterceptors(Pqc.store, ConscryptTls::groupOf)
+    addStatusInterceptors(Pqc.store, whileNetworkWatched(ConscryptTls::groupOf))
+    if (!networkWatched) Log.w(TAG, "Network changes are not watched in this process yet; status is UNKNOWN until they are")
     val current = build()
     val trust = current.x509TrustManager ?: return this // cleartext-only client
     // Already upgraded: keep the socket factory, because a new one would stop connection reuse.
