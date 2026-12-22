@@ -1485,6 +1485,8 @@ implementation("com.github.anumshafiq-android.PqcPoc:pqc:1.0.0")
 ## Use
 
 ```kotlin
+import io.github.anumshafiqandroid.pqc.enablePqc
+
 val client = OkHttpClient.Builder()
     // your own timeouts, interceptors, certificate pins
     .enablePqc()          // last
@@ -1496,6 +1498,8 @@ val retrofit = Retrofit.Builder().client(client) // the rest is unchanged
 Read the status when you need it, or watch it:
 
 ```kotlin
+import io.github.anumshafiqandroid.pqc.Pqc
+
 Pqc.statusOf("api.example.com")   // PqcStatus
 Pqc.statuses                      // StateFlow<Map<PqcHost, PqcStatus>>
 ```
@@ -1518,7 +1522,8 @@ keeps the status of failed calls on the right host.
 **Client certificates:** pass them again, because they cannot be read back from the builder:
 `enablePqc(keyManagers)`. Also keep your own `sslSocketFactory` with them, as the fallback.
 
-**Java:** `PqcOkHttp.enablePqc(builder)` and `Pqc.statusOf("api.example.com")`.
+**Java:** `PqcOkHttp.enablePqc(builder)` and `Pqc.statusOf("api.example.com")`, both in the package
+`io.github.anumshafiqandroid.pqc`.
 
 ## Requirements
 
@@ -1532,7 +1537,8 @@ keeps the status of failed calls on the right host.
 ## Known limits
 
 - **Pinning:** OkHttp's `CertificatePinner` and pins in the network security config both keep working. A custom
-  trust manager on the builder is kept. Calling `sslSocketFactory(...)` after `enablePqc()` turns PQC off.
+  trust manager on the builder is kept, but a custom `SSLSocketFactory` is replaced. Calling
+  `sslSocketFactory(...)` after `enablePqc()` turns PQC off.
 - **WebView:** not covered. It uses its own network stack.
 - **SDK traffic:** not covered, unless the SDK lets you pass in your `OkHttpClient`. HttpsURLConnection and
   Cronet are not covered either.
@@ -1542,13 +1548,13 @@ keeps the status of failed calls on the right host.
 - **Secondary processes:** in a process other than the app's main one, hybrid is used but the status is
   `UNKNOWN` on TLS 1.3. The same happens if the app removes `androidx.startup.InitializationProvider` from its
   manifest; remove only the entries you do not want instead.
-- **Android 5 and 6:** a switch between two networks that both stay connected is not noticed until the next
-  request. On Android 5.0 (API 21) the status is `UNKNOWN` on TLS 1.3.
+- **Android 5 and 6:** after a switch between two networks that both stay connected, each host keeps its old
+  status until its own next request. On Android 5.0 (API 21) the status is `UNKNOWN` on TLS 1.3.
 - **Proxies and CDNs:** the status describes the phone's own connection, not what lies behind the proxy or CDN.
 - **Servers that drop hybrid connections:** hybrid adds about 1.2 KB to the first TLS message. Some servers and
   firewalls reset such connections, and the library does not retry without hybrid, so those requests fail. Test
-  your own servers and networks before rollout. For a server that does this, use a second OkHttp client without
-  `enablePqc()`.
+  your own servers and networks before rollout. For a server that does this, use a second client made with a
+  new `OkHttpClient.Builder()`. One made with `client.newBuilder()` keeps PQC on.
 - **Security updates:** the bundled Conscrypt is updated only when the app updates this library.
 - **If the bundled TLS cannot load:** the app keeps using the phone's TLS. Status is then never `COMPATIBLE`.
 ````
