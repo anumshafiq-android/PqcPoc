@@ -86,6 +86,7 @@ The network interceptor sees the actual socket for every request, new or reused,
   UNKNOWN. The per-call state needed for this travels as a request tag.
 - A call that fails after reaching the host (read timeout, cancellation) keeps that host's status. If OkHttp
   fails after a response while preparing a follow-up, such as an authenticator that throws, the host is UNKNOWN.
+  The same applies when one of the app's own network interceptors throws after a response.
 - A response served only from cache does not change the status.
 - Accepted limit: if a redirect comes from the cache and its target cannot be reached, the target keeps its
   earlier status and the first host becomes UNKNOWN. OkHttp gives interceptors no way to see that hop.

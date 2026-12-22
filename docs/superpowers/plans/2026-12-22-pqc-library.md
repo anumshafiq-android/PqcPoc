@@ -1487,7 +1487,7 @@ keeps the status of failed calls on the right host.
 - **WebView:** not covered. It uses its own network stack.
 - **SDK traffic:** not covered, unless the SDK lets you pass in your `OkHttpClient`. HttpsURLConnection and
   Cronet are not covered either.
-- **WebSockets:** they use hybrid, but their status is not reported.
+- **WebSockets:** they use hybrid, but their status is not reported. A failed one may reset the host to `UNKNOWN`.
 - **Cached redirects:** if a redirect comes from OkHttp's cache and its target then cannot be reached, the
   target keeps its earlier status and the first host becomes `UNKNOWN`.
 - **Proxies and CDNs:** the status describes the phone's own connection, not what lies behind the proxy or CDN.
