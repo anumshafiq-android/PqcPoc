@@ -84,6 +84,8 @@ The network interceptor sees the actual socket for every request, new or reused,
 - The latest observation wins. Status is per process and is not saved.
 - Each redirect hop is recorded under its own host. If a hop fails to connect, only that hop's host becomes
   UNKNOWN. The per-call state needed for this travels as a request tag.
+- A call that fails after reaching the host (read timeout, cancellation) keeps that host's status. If OkHttp
+  fails after a response while preparing a follow-up, such as an authenticator that throws, the host is UNKNOWN.
 - A response served only from cache does not change the status.
 - Accepted limit: if a redirect comes from the cache and its target cannot be reached, the target keeps its
   earlier status and the first host becomes UNKNOWN. OkHttp gives interceptors no way to see that hop.

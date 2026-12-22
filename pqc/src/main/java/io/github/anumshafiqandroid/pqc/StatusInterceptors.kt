@@ -50,14 +50,13 @@ internal class ConnectionStatusInterceptor(
         val response = try {
             chain.proceed(request)
         } catch (e: Throwable) {
-            hop?.failure = e
+            if (!chain.call().isCanceled()) hop?.failure = e // a cancelled call says nothing about the host
             throw e
         }
         val next = if (response.isRedirect) response.header("Location")?.let(request.url::resolve) else null
-        if (next != null && hop != null) {
-            hop.host = next.toPqcHost()
-            hop.reached = false
-        }
+        // OkHttp may send a follow-up (redirect, authentication, retry) that has to connect again.
+        hop?.host = next?.toPqcHost() ?: host
+        hop?.reached = false
         return response
     }
 }

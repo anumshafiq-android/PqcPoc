@@ -23,6 +23,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlin.concurrent.thread
 
 /** Real TLS connections to local servers. The JVM's TLS cannot report a group, so tests supply one. */
 class InterceptorsTest {
@@ -125,6 +126,32 @@ class InterceptorsTest {
         assertEquals(1, client.connectionPool.connectionCount())
         server.shutdown()
         assertThrows(IOException::class.java) { get(url(port)) }
+        assertEquals(PqcStatus.UNKNOWN, status(port))
+    }
+
+    @Test fun cancelledCallKeepsTheStatusOfAReachedHost() {
+        server.enqueue(MockResponse())
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        get(url(server.port))
+        server.takeRequest()
+        val call = client.newCall(Request.Builder().url(url(server.port)).build())
+        val canceller = thread {
+            server.takeRequest()
+            call.cancel()
+        }
+        assertThrows(IOException::class.java) { call.execute() }
+        canceller.join()
+        assertEquals(PqcStatus.COMPATIBLE, status(server.port))
+    }
+
+    @Test fun followUpThatCannotReconnectIsUnknown() {
+        val port = server.port
+        server.enqueue(MockResponse().setResponseCode(401).setHeader("Connection", "close"))
+        val authenticating = client.newBuilder().authenticator { _, response ->
+            server.shutdown()
+            response.request.newBuilder().header("Authorization", "token").build()
+        }.build()
+        assertThrows(IOException::class.java) { get(url(port), authenticating) }
         assertEquals(PqcStatus.UNKNOWN, status(port))
     }
 

@@ -353,6 +353,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlin.concurrent.thread
 
 /** Real TLS connections to local servers. The JVM's TLS cannot report a group, so tests supply one. */
 class InterceptorsTest {
@@ -455,6 +456,32 @@ class InterceptorsTest {
         assertEquals(1, client.connectionPool.connectionCount())
         server.shutdown()
         assertThrows(IOException::class.java) { get(url(port)) }
+        assertEquals(PqcStatus.UNKNOWN, status(port))
+    }
+
+    @Test fun cancelledCallKeepsTheStatusOfAReachedHost() {
+        server.enqueue(MockResponse())
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        get(url(server.port))
+        server.takeRequest()
+        val call = client.newCall(Request.Builder().url(url(server.port)).build())
+        val canceller = thread {
+            server.takeRequest()
+            call.cancel()
+        }
+        assertThrows(IOException::class.java) { call.execute() }
+        canceller.join()
+        assertEquals(PqcStatus.COMPATIBLE, status(server.port))
+    }
+
+    @Test fun followUpThatCannotReconnectIsUnknown() {
+        val port = server.port
+        server.enqueue(MockResponse().setResponseCode(401).setHeader("Connection", "close"))
+        val authenticating = client.newBuilder().authenticator { _, response ->
+            server.shutdown()
+            response.request.newBuilder().header("Authorization", "token").build()
+        }.build()
+        assertThrows(IOException::class.java) { get(url(port), authenticating) }
         assertEquals(PqcStatus.UNKNOWN, status(port))
     }
 
@@ -583,14 +610,13 @@ internal class ConnectionStatusInterceptor(
         val response = try {
             chain.proceed(request)
         } catch (e: Throwable) {
-            hop?.failure = e
+            if (!chain.call().isCanceled()) hop?.failure = e // a cancelled call says nothing about the host
             throw e
         }
         val next = if (response.isRedirect) response.header("Location")?.let(request.url::resolve) else null
-        if (next != null && hop != null) {
-            hop.host = next.toPqcHost()
-            hop.reached = false
-        }
+        // OkHttp may send a follow-up (redirect, authentication, retry) that has to connect again.
+        hop?.host = next?.toPqcHost() ?: host
+        hop?.reached = false
         return response
     }
 }
@@ -616,7 +642,7 @@ internal fun OkHttpClient.Builder.addStatusInterceptors(store: StatusStore, grou
 - [ ] **Step 4: Check that it passes on both OkHttp versions**
 
 Run: `./gradlew :pqc:testDebugUnitTest` and then `./gradlew :pqc:testDebugUnitTest -PokhttpVersion=5.1.0`
-Expected: BUILD SUCCESSFUL both times, 21 tests.
+Expected: BUILD SUCCESSFUL both times, 23 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -872,7 +898,7 @@ internal class NetworkWatchInitializer : Initializer<Unit> {
 - [ ] **Step 4: Check that everything passes on both OkHttp versions**
 
 Run: `./gradlew :pqc:testDebugUnitTest :pqc:lintDebug :pqc:assembleRelease` and then `./gradlew :pqc:testDebugUnitTest -PokhttpVersion=5.1.0`
-Expected: BUILD SUCCESSFUL both times, 24 tests, no lint errors.
+Expected: BUILD SUCCESSFUL both times, 26 tests, no lint errors.
 
 - [ ] **Step 5: Commit**
 
