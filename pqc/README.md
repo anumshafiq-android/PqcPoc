@@ -20,7 +20,7 @@ dependencyResolutionManagement {
 App module:
 
 ```kotlin
-implementation("com.github.anumshafiq-android.PqcPoc:pqc:1.0.0")
+implementation("com.github.anumshafiq-android:PqcPoc:1.0.0")
 ```
 
 ## Use
