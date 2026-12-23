@@ -70,7 +70,8 @@ keeps the status of failed calls on the right host.
 
 ## Requirements
 
-- Android 5.0 (API 21) or later to install. Intended for Android 9 and later. Measured on Android 13, 15 and 17.
+- Android 5.0 (API 21) or later to install. Intended for Android 9 and later. Tested on Android 13 and 15,
+  not yet on Android 17.
 - OkHttp 4.12 or 5.x. Tested with 4.12.0 and 5.1.0.
 - The app compiles against Android SDK 31 or later (`compileSdk`).
 - Adds about 2.8 MB per device (bundled Conscrypt 2.10.0) and the `ACCESS_NETWORK_STATE` permission, which
