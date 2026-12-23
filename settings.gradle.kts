@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "PQC POC"
 include(":app")
- 
+include(":pqc")
+include(":sample")
